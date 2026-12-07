@@ -114,6 +114,20 @@ export const agents: Agent[] = [
     ],
   },
   {
+    name: 'Hush',
+    role: 'Duelista',
+    origin: 'China',
+    signature: 'Redirige su utilidad en pleno vuelo y suspende al enemigo en el aire.',
+    lore: 'Operativa de Guangdong con un dominio telequinético que cierra los casos más clasificados. Desarma a sus rivales con precisión quirúrgica antes de que puedan reaccionar.',
+    quote: 'Silencio. Escucha.',
+    abilities: [
+      { name: 'Flow', description: 'Ancla en el entorno que la impulsa hacia ella; en el aire, levita un instante.' },
+      { name: 'Flashbulb', description: 'Destello arrojadizo que puede dirigirse en vuelo hacia el punto de mira.' },
+      { name: 'Displacement', description: 'Proyectil que atrae a los jugadores al centro y aturde si chocan entre sí o con una superficie.' },
+      { name: 'Suspension', description: 'Onda telequinética dirigible que levita a todos los jugadores alcanzados.' },
+    ],
+  },
+  {
     name: 'Brimstone',
     role: 'Controlador',
     origin: 'Estados Unidos',
@@ -195,6 +209,20 @@ export const agents: Agent[] = [
       { name: 'Meddle', description: 'Sustancia que vulnerabiliza a los enemigos alcanzados.' },
       { name: 'Ruse', description: 'Humo que puede desplegar incluso después de morir.' },
       { name: 'Not Dead Yet', description: 'Revive temporalmente tras caer en combate.' },
+    ],
+  },
+  {
+    name: 'Miks',
+    role: 'Controlador',
+    origin: 'Croacia',
+    signature: 'Esculpe el sonido para cortar la visión o impulsar a los suyos.',
+    lore: 'Adrijan Vidović fue descubierto tocando en un concierto: sus ondas psicoacústicas movían mentes y objetos. Hoy marca el ritmo de cada ronda del Protocolo.',
+    quote: 'Sigue el compás.',
+    abilities: [
+      { name: 'M-pulse', description: 'Dispositivo destructible que pulsa aturdiendo o curando a quienes alcanza su onda.' },
+      { name: 'Harmonize', description: 'Estimulante de combate y velocidad compartido con un aliado, renovable con bajas.' },
+      { name: 'Waveform', description: 'Humos desplegables a distancia desde el mapa táctico.' },
+      { name: 'Bassquake', description: 'Onda sónica que empuja, ensordece y ralentiza a todos en su camino.' },
     ],
   },
   {
@@ -377,6 +405,20 @@ export const agents: Agent[] = [
       { name: 'Arc Rose', description: 'Rosa que ciega a los enemigos en un área.' },
       { name: 'Razorvine', description: 'Enredadera que ralentiza a quien la toca.' },
       { name: 'Steel Garden', description: 'Jardín de espinas que atrapa a los enemigos.' },
+    ],
+  },
+  {
+    name: 'Veto',
+    role: 'Centinela',
+    origin: 'Senegal',
+    signature: 'Anula la utilidad enemiga mientras su ADN muta sin límite.',
+    lore: 'Un enforcer senegalés cuya mutación radivora le permite desafiar las reglas del combate: donde otros dependen de habilidades, Veto las apaga y obliga a decidir todo a punta de arma.',
+    quote: 'Aquí solo valen las balas.',
+    abilities: [
+      { name: 'Crosscut', description: 'Vórtice destructible al que puede teletransportarse mientras esté en rango.' },
+      { name: 'Chokehold', description: 'Trampa invisible que ensordece, ancla y consume salud al activarse.' },
+      { name: 'Interceptor', description: 'Dispositivo que destruye la utilidad enemiga que cruce su línea de visión.' },
+      { name: 'Evolution', description: 'Mutación total: estimulante, regeneración e inmunidad a estados negativos.' },
     ],
   },
 ]
