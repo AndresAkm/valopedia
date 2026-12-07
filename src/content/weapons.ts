@@ -219,3 +219,7 @@ export const weapons: Weapon[] = RAW.map((weapon) => ({
   ...weapon,
   image: gunImages[slugify(weapon.name)] ?? '',
 }))
+
+export function getWeaponImage(name: string): string | undefined {
+  return gunImages[slugify(name)]
+}

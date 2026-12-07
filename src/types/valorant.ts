@@ -9,6 +9,7 @@ export type WeaponCategory =
   | 'Pesadas'
 
 export interface Ability {
+  slot: 'C' | 'Q' | 'E' | 'X'
   name: string
   description: string
 }

@@ -87,9 +87,7 @@ export default function AgentsSection({ agentRequest }: Props) {
             <button type="button" className="agent-detail__back" onClick={showAll}>
               ‹ Ver todos los agentes
             </button>
-            <span className="agent-detail__hint">
-              {selected ? `Ficha de ${selected}` : `Rol: ${filter}`}
-            </span>
+            <span className="agent-detail__hint">Rol: {filter}</span>
           </div>
           <AgentCarousel
             key={`${filter}-${selected ?? ''}`}

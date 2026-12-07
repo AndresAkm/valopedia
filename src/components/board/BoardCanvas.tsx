@@ -1,0 +1,885 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { BoardStroke, BoardToken, BoardTool, Vec2 } from '../../types/board'
+import { TOKEN_SCALE } from '../../content/boardAssets'
+import { createId } from '../../lib/id'
+import { useAgentAbilities } from '../../hooks/useAgentAbilities'
+import type { AgentAbility } from '../../lib/valorantApi'
+import MarkerGlyph from './MarkerGlyph'
+
+type Point = { x: number; y: number }
+type View = { zoom: number; pan: Point }
+
+type Drag =
+  | { mode: 'pan'; pointerId: number; startUser: Point; startPan: Point }
+  | { mode: 'token'; pointerId: number; id: string; offset: Point }
+  | { mode: 'draw'; pointerId: number }
+  | { mode: 'erase'; pointerId: number }
+
+export type PlaceTarget = { agentId: string; ability: AgentAbility }
+
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 12
+const WHEEL_SENS = 0.0015
+const SELECT_COLOR = '#b98b4e'
+const ABILITY_RADIUS = 0.035
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function distanceToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+) {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const len2 = dx * dx + dy * dy
+  if (len2 === 0) return Math.hypot(px - x1, py - y1)
+  let t = ((px - x1) * dx + (py - y1) * dy) / len2
+  t = Math.max(0, Math.min(1, t))
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+}
+
+function strokeHit(stroke: BoardStroke, mx: number, my: number, size: Point, tol: number) {
+  const pts = stroke.points
+  if (pts.length === 1) {
+    return Math.hypot(mx - pts[0].x * size.x, my - pts[0].y * size.y) <= tol
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]
+    const b = pts[i]
+    if (
+      distanceToSegment(
+        mx,
+        my,
+        a.x * size.x,
+        a.y * size.y,
+        b.x * size.x,
+        b.y * size.y,
+      ) <= tol
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function conePath(length: number, halfAngle: number) {
+  const x1 = length * Math.cos(-halfAngle)
+  const y1 = length * Math.sin(-halfAngle)
+  const x2 = length * Math.cos(halfAngle)
+  const y2 = length * Math.sin(halfAngle)
+  return `M0 0 L${x1} ${y1} A${length} ${length} 0 0 1 ${x2} ${y2} Z`
+}
+
+function arrowHead(points: Vec2[], size: Point, strokeWidth: number) {
+  const a = points[points.length - 2]
+  const b = points[points.length - 1]
+  const ax = a.x * size.x
+  const ay = a.y * size.y
+  const bx = b.x * size.x
+  const by = b.y * size.y
+  const angle = Math.atan2(by - ay, bx - ax)
+  const len = Math.max(Math.min(size.x, size.y) * 0.022, strokeWidth * 3.2)
+  const spread = Math.PI / 7
+  const p1x = bx - len * Math.cos(angle - spread)
+  const p1y = by - len * Math.sin(angle - spread)
+  const p2x = bx - len * Math.cos(angle + spread)
+  const p2y = by - len * Math.sin(angle + spread)
+  return `${bx},${by} ${p1x},${p1y} ${p2x},${p2y}`
+}
+
+type Props = {
+  imageUrl: string
+  mapName: string
+  tokens: BoardToken[]
+  strokes: BoardStroke[]
+  selectedId: string | null
+  tool: BoardTool
+  strokeColor: string
+  strokeWidth: number
+  placing: PlaceTarget | null
+  onMoveToken: (id: string, pos: Vec2) => void
+  onSelectToken: (id: string | null) => void
+  onBeginGesture: () => void
+  onEndGesture: () => void
+  onAddStroke: (stroke: BoardStroke) => void
+  onEraseStroke: (id: string) => void
+  onPickAbility: (agentId: string, ability: AgentAbility) => void
+  onPlaceAbility: (agentId: string, ability: AgentAbility, pos: Vec2) => void
+  onCancelPlace: () => void
+  onDeleteToken: (id: string) => void
+}
+
+export default function BoardCanvas({
+  imageUrl,
+  mapName,
+  tokens,
+  strokes,
+  selectedId,
+  tool,
+  strokeColor,
+  strokeWidth,
+  placing,
+  onMoveToken,
+  onSelectToken,
+  onBeginGesture,
+  onEndGesture,
+  onAddStroke,
+  onEraseStroke,
+  onPickAbility,
+  onPlaceAbility,
+  onCancelPlace,
+  onDeleteToken,
+}: Props) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [size, setSize] = useState<Point | null>(null)
+  const [view, setView] = useState<View>({ zoom: 1, pan: { x: 0, y: 0 } })
+  const [panning, setPanning] = useState(false)
+  const [draft, setDraft] = useState<BoardStroke | null>(null)
+  const draftRef = useRef<BoardStroke | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+
+  const selectedAgent =
+    tokens.find((token) => token.id === selectedId && token.kind === 'agent') ??
+    null
+  const { abilities, status } = useAgentAbilities(selectedAgent?.label ?? null)
+
+  useEffect(() => {
+    let alive = true
+    setSize(null)
+    const img = new window.Image()
+    img.onload = () => {
+      if (alive) setSize({ x: img.naturalWidth, y: img.naturalHeight })
+    }
+    img.src = imageUrl
+    return () => {
+      alive = false
+    }
+  }, [imageUrl])
+
+  useEffect(() => {
+    setView({ zoom: 1, pan: { x: 0, y: 0 } })
+  }, [imageUrl])
+
+  const clientToUser = useCallback((clientX: number, clientY: number): Point => {
+    const svg = svgRef.current
+    if (!svg) return { x: 0, y: 0 }
+    const pt = svg.createSVGPoint()
+    pt.x = clientX
+    pt.y = clientY
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return { x: 0, y: 0 }
+    const mapped = pt.matrixTransform(ctm.inverse())
+    return { x: mapped.x, y: mapped.y }
+  }, [])
+
+  const clientToMap = useCallback(
+    (clientX: number, clientY: number): Point => {
+      const user = clientToUser(clientX, clientY)
+      return {
+        x: (user.x - view.pan.x) / view.zoom,
+        y: (user.y - view.pan.y) / view.zoom,
+      }
+    },
+    [clientToUser, view],
+  )
+
+  const zoomAt = useCallback(
+    (factor: number, clientX: number, clientY: number) => {
+      const cursor = clientToUser(clientX, clientY)
+      setView((prev) => {
+        const zoom = clamp(prev.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+        const px = (cursor.x - prev.pan.x) / prev.zoom
+        const py = (cursor.y - prev.pan.y) / prev.zoom
+        return { zoom, pan: { x: cursor.x - zoom * px, y: cursor.y - zoom * py } }
+      })
+    },
+    [clientToUser],
+  )
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    function onWheel(event: WheelEvent) {
+      event.preventDefault()
+      const factor = Math.exp(-event.deltaY * WHEEL_SENS)
+      zoomAt(factor, event.clientX, event.clientY)
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [zoomAt, size])
+
+  function normalize(point: Point): Vec2 {
+    if (!size) return { x: 0, y: 0 }
+    return {
+      x: clamp(point.x / size.x, 0, 1),
+      y: clamp(point.y / size.y, 0, 1),
+    }
+  }
+
+  function eraseAt(point: Vec2) {
+    if (!size) return
+    const mx = point.x * size.x
+    const my = point.y * size.y
+    const tol = Math.min(size.x, size.y) * 0.016
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      const stroke = strokes[i]
+      const sw = stroke.width * Math.min(size.x, size.y)
+      if (strokeHit(stroke, mx, my, size, tol + sw / 2)) {
+        onEraseStroke(stroke.id)
+        return
+      }
+    }
+  }
+
+  function startTokenDrag(event: React.PointerEvent, token: BoardToken) {
+    if (tool !== 'select' || placing || !size) return
+    event.stopPropagation()
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const svg = svgRef.current
+    if (!svg) return
+    svg.setPointerCapture(event.pointerId)
+    onSelectToken(token.id)
+    onBeginGesture()
+    const map = clientToMap(event.clientX, event.clientY)
+    dragRef.current = {
+      mode: 'token',
+      pointerId: event.pointerId,
+      id: token.id,
+      offset: {
+        x: token.pos.x * size.x - map.x,
+        y: token.pos.y * size.y - map.y,
+      },
+    }
+  }
+
+  function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const svg = svgRef.current
+    if (!svg) return
+
+    if (tool === 'select') {
+      if (placing && size) {
+        const point = normalize(clientToMap(event.clientX, event.clientY))
+        onPlaceAbility(placing.agentId, placing.ability, point)
+        return
+      }
+      svg.setPointerCapture(event.pointerId)
+      dragRef.current = {
+        mode: 'pan',
+        pointerId: event.pointerId,
+        startUser: clientToUser(event.clientX, event.clientY),
+        startPan: view.pan,
+      }
+      onSelectToken(null)
+      setPanning(true)
+      return
+    }
+
+    if (!size) return
+    const point = normalize(clientToMap(event.clientX, event.clientY))
+
+    if (tool === 'eraser') {
+      svg.setPointerCapture(event.pointerId)
+      dragRef.current = { mode: 'erase', pointerId: event.pointerId }
+      eraseAt(point)
+      return
+    }
+
+    svg.setPointerCapture(event.pointerId)
+    const stroke: BoardStroke = {
+      id: createId('s'),
+      tool: tool === 'pencil' ? 'pencil' : tool === 'arrow' ? 'arrow' : 'line',
+      color: strokeColor,
+      width: strokeWidth,
+      points: tool === 'pencil' ? [point] : [point, point],
+    }
+    dragRef.current = { mode: 'draw', pointerId: event.pointerId }
+    draftRef.current = stroke
+    setDraft(stroke)
+  }
+
+  function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    if (drag.mode === 'pan') {
+      const current = clientToUser(event.clientX, event.clientY)
+      setView((prev) => ({
+        ...prev,
+        pan: {
+          x: drag.startPan.x + (current.x - drag.startUser.x),
+          y: drag.startPan.y + (current.y - drag.startUser.y),
+        },
+      }))
+      return
+    }
+
+    if (drag.mode === 'token') {
+      if (!size) return
+      const map = clientToMap(event.clientX, event.clientY)
+      onMoveToken(drag.id, {
+        x: clamp((map.x + drag.offset.x) / size.x, 0.02, 0.98),
+        y: clamp((map.y + drag.offset.y) / size.y, 0.02, 0.98),
+      })
+      return
+    }
+
+    if (drag.mode === 'erase') {
+      eraseAt(normalize(clientToMap(event.clientX, event.clientY)))
+      return
+    }
+
+    if (drag.mode === 'draw') {
+      if (!size) return
+      const current = draftRef.current
+      if (!current) return
+      const point = normalize(clientToMap(event.clientX, event.clientY))
+      let points: Vec2[]
+      if (current.tool === 'pencil') {
+        const last = current.points[current.points.length - 1]
+        const dx = (point.x - last.x) * size.x
+        const dy = (point.y - last.y) * size.y
+        if (Math.hypot(dx, dy) < Math.min(size.x, size.y) * 0.004) return
+        points = [...current.points, point]
+      } else {
+        points = [current.points[0], point]
+      }
+      const next = { ...current, points }
+      draftRef.current = next
+      setDraft(next)
+    }
+  }
+
+  function endDrag(event: React.PointerEvent<SVGSVGElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    if (drag.mode === 'token') {
+      onEndGesture()
+    }
+
+    if (drag.mode === 'draw') {
+      const stroke = draftRef.current
+      draftRef.current = null
+      setDraft(null)
+      if (stroke) {
+        if (stroke.tool === 'pencil') {
+          if (stroke.points.length >= 2) onAddStroke(stroke)
+        } else {
+          const a = stroke.points[0]
+          const b = stroke.points[stroke.points.length - 1]
+          if (Math.abs(a.x - b.x) > 0.001 || Math.abs(a.y - b.y) > 0.001) {
+            onAddStroke(stroke)
+          }
+        }
+      }
+    }
+
+    dragRef.current = null
+    setPanning(false)
+    try {
+      svgRef.current?.releasePointerCapture(event.pointerId)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function handleDrop(event: React.DragEvent<SVGSVGElement>) {
+    event.preventDefault()
+    const raw = event.dataTransfer.getData('application/x-ability')
+    if (!raw || !size) return
+    try {
+      const data = JSON.parse(raw) as {
+        agentId: string
+        slot: AgentAbility['slot']
+        name: string
+        description: string
+        icon: string | null
+      }
+      const ability: AgentAbility = {
+        slot: data.slot,
+        name: data.name,
+        description: data.description ?? '',
+        icon: data.icon ?? null,
+      }
+      const point = normalize(clientToMap(event.clientX, event.clientY))
+      onPlaceAbility(data.agentId, ability, point)
+    } catch {
+      /* invalid payload */
+    }
+  }
+
+  function zoomByButton(factor: number) {
+    const svg = svgRef.current
+    if (!svg) return
+    const rect = svg.getBoundingClientRect()
+    zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2)
+  }
+
+  function resetView() {
+    setView({ zoom: 1, pan: { x: 0, y: 0 } })
+  }
+
+  const baseRadius = size ? Math.min(size.x, size.y) * TOKEN_SCALE : 0
+
+  function renderAbilityToken(token: BoardToken) {
+    if (!size) return null
+    const min = Math.min(size.x, size.y)
+    const selected = token.id === selectedId
+    const interactive = tool === 'select' && !placing
+
+    if (token.image) {
+      const r = min * ABILITY_RADIUS
+      const clipId = `board-abil-${token.id}`
+      return (
+        <g
+          key={token.id}
+          className="board__token"
+          transform={`translate(${token.pos.x * size.x} ${token.pos.y * size.y})`}
+          pointerEvents={interactive ? 'auto' : 'none'}
+          onPointerDown={(event) => startTokenDrag(event, token)}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            onDeleteToken(token.id)
+          }}
+        >
+          <circle
+            r={r}
+            fill="#0c0e11"
+            stroke={token.color}
+            strokeWidth={Math.max(2, r * 0.18)}
+          />
+          <clipPath id={clipId}>
+            <circle r={r * 0.82} />
+          </clipPath>
+          <image
+            href={token.image}
+            x={-r * 0.82}
+            y={-r * 0.82}
+            width={r * 1.64}
+            height={r * 1.64}
+            clipPath={`url(#${clipId})`}
+            preserveAspectRatio="none"
+            pointerEvents="none"
+          />
+          {token.slot && (
+            <g transform={`translate(${r * 0.55} ${r * 0.55})`}>
+              <circle r={r * 0.42} fill="#0c0e11" stroke={token.color} strokeWidth={r * 0.08} />
+              <text
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={r * 0.5}
+                fill={token.color}
+                pointerEvents="none"
+              >
+                {token.slot}
+              </text>
+            </g>
+          )}
+          {selected && (
+            <g>
+              <circle
+                r={r * 1.2}
+                fill="none"
+                stroke={SELECT_COLOR}
+                strokeWidth={Math.max(2, r * 0.12)}
+                strokeDasharray={`${r * 0.5} ${r * 0.3}`}
+                pointerEvents="none"
+              />
+              <g
+                transform={`translate(${r * 0.85} ${-r * 0.85})`}
+                className="board__ability-x"
+                pointerEvents="auto"
+                onPointerDown={(event) => {
+                  event.stopPropagation()
+                  onDeleteToken(token.id)
+                }}
+              >
+                <circle r={r * 0.5} fill="#0c0e11" stroke={SELECT_COLOR} strokeWidth={r * 0.1} />
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={r * 0.62}
+                  fill={SELECT_COLOR}
+                  pointerEvents="none"
+                >
+                  ✕
+                </text>
+              </g>
+            </g>
+          )}
+        </g>
+      )
+    }
+
+    const shape = token.shape
+    if (!shape) return null
+    const s = shape.size * min
+    const rotation = shape.rotation ?? 0
+    const strokeWidth = Math.max(min * 0.0025, s * 0.03)
+    const fillOpacity = token.fillOpacity ?? 0.3
+    const color = token.color
+    const glyph = token.glyph || token.label.slice(0, 1).toUpperCase()
+
+    let body: React.ReactNode
+    if (shape.type === 'circle') {
+      body = (
+        <circle
+          r={s}
+          fill={color}
+          fillOpacity={fillOpacity}
+          stroke={color}
+          strokeWidth={strokeWidth}
+        />
+      )
+    } else if (shape.type === 'rect') {
+      const thickness = Math.max(min * 0.02, s * 0.16)
+      body = (
+        <g transform={`rotate(${rotation})`}>
+          <rect
+            x={-s / 2}
+            y={-thickness / 2}
+            width={s}
+            height={thickness}
+            rx={thickness / 2}
+            fill={color}
+            fillOpacity={fillOpacity}
+            stroke={color}
+            strokeWidth={strokeWidth}
+          />
+        </g>
+      )
+    } else if (shape.type === 'cone') {
+      body = (
+        <g transform={`rotate(${rotation})`}>
+          <path
+            d={conePath(s, Math.PI / 8)}
+            fill={color}
+            fillOpacity={fillOpacity}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinejoin="round"
+          />
+        </g>
+      )
+    } else {
+      const thickness = Math.max(min * 0.02, s * 0.16)
+      body = (
+        <g transform={`rotate(${rotation})`}>
+          <line
+            x1={-s / 2}
+            y1={0}
+            x2={s / 2}
+            y2={0}
+            stroke={color}
+            strokeWidth={thickness}
+            strokeLinecap="round"
+          />
+        </g>
+      )
+    }
+
+    const selectionRadius = Math.max(s, min * 0.04) * 1.18
+
+    return (
+      <g
+        key={token.id}
+        className="board__token"
+        transform={`translate(${token.pos.x * size.x} ${token.pos.y * size.y})`}
+        pointerEvents={interactive ? 'auto' : 'none'}
+        onPointerDown={(event) => startTokenDrag(event, token)}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onDeleteToken(token.id)
+        }}
+      >
+        {body}
+        <text
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={Math.max(min * 0.02, s * 0.4)}
+          fill={color}
+          pointerEvents="none"
+        >
+          {glyph}
+        </text>
+        {selected && (
+          <circle
+            r={selectionRadius}
+            fill="none"
+            stroke={SELECT_COLOR}
+            strokeWidth={strokeWidth * 1.6}
+            strokeDasharray={`${selectionRadius * 0.32} ${selectionRadius * 0.2}`}
+            pointerEvents="none"
+          />
+        )}
+      </g>
+    )
+  }
+
+  function renderStroke(stroke: BoardStroke, isDraft: boolean) {
+    if (!size) return null
+    const sw = stroke.width * Math.min(size.x, size.y)
+    const pts = stroke.points.map((p) => `${p.x * size.x},${p.y * size.y}`).join(' ')
+    const head =
+      stroke.tool === 'arrow' && stroke.points.length >= 2
+        ? arrowHead(stroke.points, size, sw)
+        : null
+    return (
+      <g key={stroke.id} opacity={isDraft ? 0.8 : 1}>
+        <polyline
+          points={pts}
+          fill="none"
+          stroke={stroke.color}
+          strokeWidth={sw}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {head && <polygon points={head} fill={stroke.color} />}
+      </g>
+    )
+  }
+
+  const dockVisible = selectedAgent !== null && tool === 'select'
+
+  return (
+    <div className="board__stage">
+      {size ? (
+        <svg
+          ref={svgRef}
+          className={panning ? 'board__svg is-panning' : 'board__svg'}
+          data-tool={tool}
+          data-placing={placing ? 'true' : undefined}
+          viewBox={`0 0 ${size.x} ${size.y}`}
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label={`Tablero táctico del mapa ${mapName}`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onPointerLeave={endDrag}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={handleDrop}
+        >
+          <g transform={`translate(${view.pan.x} ${view.pan.y}) scale(${view.zoom})`}>
+            <rect x={0} y={0} width={size.x} height={size.y} fill="#0c0e11" />
+            <image
+              href={imageUrl}
+              x={0}
+              y={0}
+              width={size.x}
+              height={size.y}
+              preserveAspectRatio="xMidYMid meet"
+            />
+
+            {strokes.map((stroke) => renderStroke(stroke, false))}
+            {draft && renderStroke(draft, true)}
+
+            {tokens
+              .filter((token) => token.kind === 'ability' && !token.image)
+              .map((token) => renderAbilityToken(token))}
+
+            {tokens
+              .filter((token) => token.kind !== 'ability')
+              .map((token) => {
+                const r = baseRadius * (token.kind === 'marker' ? 0.72 : 1)
+                const ax = token.pos.x * size.x
+                const ay = token.pos.y * size.y
+                const clipId = `board-clip-${token.id}`
+                const selected = token.id === selectedId
+                const interactive = tool === 'select' && !placing
+                return (
+                  <g
+                    key={token.id}
+                    className="board__token"
+                    transform={`translate(${ax} ${ay})`}
+                    pointerEvents={interactive ? 'auto' : 'none'}
+                    onPointerDown={(event) => startTokenDrag(event, token)}
+                  >
+                    {token.kind === 'agent' ? (
+                      <>
+                        <circle r={r} fill="#0c0e11" stroke={token.color} strokeWidth={r * 0.14} />
+                        {token.image ? (
+                          <>
+                            <clipPath id={clipId}>
+                              <circle r={r * 0.84} />
+                            </clipPath>
+                            <image
+                              href={token.image}
+                              x={-r * 1.5}
+                              y={-r * 0.9}
+                              width={r * 3}
+                              height={r * 4}
+                              clipPath={`url(#${clipId})`}
+                              preserveAspectRatio="none"
+                              pointerEvents="none"
+                            />
+                          </>
+                        ) : (
+                          <text
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fontSize={r}
+                            fill={token.color}
+                            pointerEvents="none"
+                          >
+                            {token.label.slice(0, 2).toUpperCase()}
+                          </text>
+                        )}
+                      </>
+                    ) : token.kind === 'marker' ? (
+                      <>
+                        <circle r={r} fill="transparent" />
+                        {token.markerType ? (
+                          <g transform={`translate(${-r} ${-r})`} pointerEvents="none">
+                            <MarkerGlyph
+                              type={token.markerType}
+                              color={token.color}
+                              size={r * 2}
+                            />
+                          </g>
+                        ) : (
+                          <polygon
+                            points={`0,${-r * 0.55} ${r * 0.55},0 0,${r * 0.55} ${-r * 0.55},0`}
+                            fill={token.color}
+                            pointerEvents="none"
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <circle r={r} fill="#0c0e11" stroke={token.color} strokeWidth={r * 0.14} />
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize={r}
+                          fill={token.color}
+                          pointerEvents="none"
+                        >
+                          {token.label.slice(0, 2).toUpperCase()}
+                        </text>
+                      </>
+                    )}
+                    {selected && (
+                      <circle
+                        r={r * 1.14}
+                        fill="none"
+                        stroke={SELECT_COLOR}
+                        strokeWidth={r * 0.09}
+                        strokeDasharray={`${r * 0.32} ${r * 0.2}`}
+                        pointerEvents="none"
+                      />
+                    )}
+                  </g>
+                )
+              })}
+
+            {tokens
+              .filter((token) => token.kind === 'ability' && token.image)
+              .map((token) => renderAbilityToken(token))}
+          </g>
+        </svg>
+      ) : (
+        <span className="board__loading">Cargando {mapName}…</span>
+      )}
+
+      <div className="board__controls">
+        <button type="button" onClick={() => zoomByButton(1.25)} aria-label="Acercar">
+          +
+        </button>
+        <button type="button" onClick={() => zoomByButton(0.8)} aria-label="Alejar">
+          −
+        </button>
+        <button type="button" onClick={resetView} aria-label="Ajustar mapa">
+          ⤢
+        </button>
+      </div>
+
+      {dockVisible && (
+        <div
+          className="board__abilitydock"
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+        >
+          <div className="board__dockagent">
+            {selectedAgent.image ? (
+              <img src={selectedAgent.image} alt="" />
+            ) : (
+              <span aria-hidden="true">{selectedAgent.label.slice(0, 2)}</span>
+            )}
+          </div>
+          <div className="board__dockslots">
+            {status === 'loading' && <span className="board__dockstate">Cargando…</span>}
+            {status === 'error' && (
+              <button
+                type="button"
+                className="board__dockstate"
+                onClick={() => onCancelPlace()}
+                title="Sin datos de habilidades"
+              >
+                Sin datos
+              </button>
+            )}
+            {status === 'ready' &&
+              abilities.map((ability) => {
+                const active =
+                  placing?.agentId === selectedAgent.id &&
+                  placing?.ability.slot === ability.slot
+                return (
+                  <button
+                    key={ability.slot}
+                    type="button"
+                    className={
+                      active
+                        ? 'board__abilitybtn is-active'
+                        : 'board__abilitybtn'
+                    }
+                    onClick={() => onPickAbility(selectedAgent.id, ability)}
+                    title={`${ability.name} (${ability.slot})`}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(
+                        'application/x-ability',
+                        JSON.stringify({
+                          agentId: selectedAgent.id,
+                          slot: ability.slot,
+                          name: ability.name,
+                          description: ability.description,
+                          icon: ability.icon,
+                        }),
+                      )
+                      event.dataTransfer.effectAllowed = 'copy'
+                    }}
+                  >
+                    {ability.icon ? (
+                      <img src={ability.icon} alt="" draggable={false} />
+                    ) : (
+                      <span aria-hidden="true">{ability.slot}</span>
+                    )}
+                    <span className="board__abilitykey">{ability.slot}</span>
+                  </button>
+                )
+              })}
+          </div>
+        </div>
+      )}
+
+      <span className="board__hint">
+        {placing
+          ? 'Haz clic en el mapa para colocar · Esc para cancelar'
+          : tool === 'select'
+            ? 'Arrastra para mover · Rueda para zoom'
+            : tool === 'eraser'
+              ? 'Clic sobre un trazo para borrarlo'
+              : 'Dibuja sobre el mapa'}
+      </span>
+    </div>
+  )
+}

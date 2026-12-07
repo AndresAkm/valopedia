@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TransitionEvent } from 'react'
 import type { Agent } from '../types/valorant'
 import { getAgentImage } from '../content/agentImages'
+import AgentAbilities from './AgentAbilities'
 
 type Props = {
   agents: Agent[]
@@ -39,6 +40,7 @@ export default function AgentCarousel({ agents, initialName }: Props) {
     count > 1 ? (initialIndex >= 0 ? initialIndex + 1 : 1) : 0,
   )
   const [instant, setInstant] = useState(false)
+  const [paused, setPaused] = useState(false)
   const positionRef = useRef(position)
 
   useEffect(() => {
@@ -62,10 +64,10 @@ export default function AgentCarousel({ agents, initialName }: Props) {
   )
 
   useEffect(() => {
-    if (reduced || count <= 1) return
+    if (reduced || count <= 1 || paused) return
     const id = window.setInterval(() => go(1), AUTOPLAY_MS)
     return () => window.clearInterval(id)
-  }, [reduced, count, go, position])
+  }, [reduced, count, go, position, paused])
 
   useEffect(() => {
     if (!instant) return
@@ -90,7 +92,11 @@ export default function AgentCarousel({ agents, initialName }: Props) {
   if (count === 0) return null
 
   return (
-    <div className="agents-carousel">
+    <div
+      className="agents-carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
       <div className="carousel__viewport">
         <div
           className="carousel__track"
@@ -124,16 +130,7 @@ export default function AgentCarousel({ agents, initialName }: Props) {
                   <blockquote className="carousel__quote">“{agent.quote}”</blockquote>
                   <p className="carousel__sig">{agent.signature}</p>
                   <p className="carousel__lore">{agent.lore}</p>
-                  <ul className="carousel__abilities">
-                    {agent.abilities.map((ability) => (
-                      <li key={ability.name} className="ability" tabIndex={0}>
-                        <span className="ability__name">{ability.name}</span>
-                        <span className="ability__desc" role="tooltip">
-                          {ability.description}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <AgentAbilities agent={agent} />
                 </div>
               </article>
             )

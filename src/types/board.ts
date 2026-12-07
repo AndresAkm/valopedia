@@ -1,0 +1,56 @@
+import type { Role } from './valorant'
+
+export type BoardSide = 'ataque' | 'defensa'
+
+export type BoardTool = 'select' | 'pencil' | 'arrow' | 'line' | 'eraser'
+
+export type Vec2 = { x: number; y: number }
+
+export type TokenShapeType = 'circle' | 'line' | 'cone' | 'rect'
+
+export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
+
+export type MarkerType = 'spike' | 'caution' | 'watching' | 'support' | 'mark'
+
+export interface TokenShape {
+  type: TokenShapeType
+  size: number
+  rotation: number
+}
+
+export interface BoardToken {
+  id: string
+  kind: 'agent' | 'ability' | 'marker'
+  label: string
+  image?: string
+  role?: Role
+  shape?: TokenShape
+  glyph?: string
+  fillOpacity?: number
+  agentId?: string
+  slot?: AbilitySlot
+  markerType?: MarkerType
+  pos: Vec2
+  rotation: number
+  color: string
+}
+
+export interface BoardStroke {
+  id: string
+  tool: 'pencil' | 'arrow' | 'line'
+  color: string
+  width: number
+  points: Vec2[]
+}
+
+export interface BoardContent {
+  tokens: BoardToken[]
+  strokes: BoardStroke[]
+}
+
+export interface Board extends BoardContent {
+  id: string
+  mapName: string
+  side: BoardSide
+  updatedAt: number
+}

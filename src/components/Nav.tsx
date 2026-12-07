@@ -23,6 +23,12 @@ export default function Nav() {
           </a>
         ))}
       </nav>
+      <a className="nav__meta" href="#/meta">
+        Meta
+      </a>
+      <a className="nav__cta" href="#/tablero">
+        Crear estrategia
+      </a>
       <span className="nav__tag">Archivo no oficial</span>
     </header>
   )

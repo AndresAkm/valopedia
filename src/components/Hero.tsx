@@ -44,7 +44,8 @@ export default function Hero({ onOpenAgent }: Props) {
           campo. Consulta roles, habilidades y economía antes de la próxima partida.
         </p>
         <div className="hero__actions">
-          <a className="btn btn--primary" href="#agentes">Explorar agentes</a>
+          <a className="btn btn--primary" href="#/tablero">Crear estrategia</a>
+          <a className="btn btn--ghost" href="#agentes">Explorar agentes</a>
           <a className="btn btn--ghost" href="#mapas">Ver mapas</a>
         </div>
         <ul className="hero__stats" aria-label="Datos rápidos">
