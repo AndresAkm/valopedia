@@ -1,0 +1,49 @@
+:root {
+  --ink: #0c0e11;
+  --ink-2: #12151a;
+  --ink-3: #191d24;
+  --line: rgba(237, 231, 219, 0.12);
+  --line-strong: rgba(237, 231, 219, 0.24);
+  --paper: #ede7db;
+  --paper-dim: #c7c1b4;
+  --muted: #8a929b;
+  --crimson: #b23a36;
+  --crimson-deep: #8f2c29;
+  --brass: #b98b4e;
+  --steel: #4c7a8c;
+  --sentinel: #5e8c6a;
+
+  --font-display: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Saira', system-ui, -apple-system, sans-serif;
+
+  --step--1: 0.78rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.6rem;
+  --step-3: 2.1rem;
+  --step-4: 3rem;
+  --step-5: clamp(3.2rem, 9vw, 7rem);
+
+  --maxw: 1180px;
+  --gutter: clamp(1.1rem, 4vw, 3rem);
+}
+
+[data-role='Duelista'] {
+  --role-color: var(--crimson);
+  --role-glow: rgba(178, 58, 54, 0.26);
+}
+
+[data-role='Controlador'] {
+  --role-color: var(--steel);
+  --role-glow: rgba(76, 122, 140, 0.26);
+}
+
+[data-role='Iniciador'] {
+  --role-color: var(--brass);
+  --role-glow: rgba(185, 139, 78, 0.26);
+}
+
+[data-role='Centinela'] {
+  --role-color: var(--sentinel);
+  --role-glow: rgba(94, 140, 106, 0.26);
+}
