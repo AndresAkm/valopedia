@@ -6,6 +6,7 @@ import AgentsSection from './components/AgentsSection'
 import MapsSection from './components/MapsSection'
 import ArsenalSection from './components/ArsenalSection'
 import RanksSection from './components/RanksSection'
+import DownloadSection from './components/DownloadSection'
 import Footer from './components/Footer'
 import { useReveal } from './hooks/useReveal'
 
@@ -29,6 +30,7 @@ export default function App() {
         <MapsSection />
         <ArsenalSection />
         <RanksSection />
+        <DownloadSection />
       </main>
       <Footer />
     </div>

@@ -6,6 +6,7 @@ const links = [
   { href: '#mapas', label: 'Mapas' },
   { href: '#arsenal', label: 'Arsenal' },
   { href: '#rangos', label: 'Rangos' },
+  { href: '#descargar', label: 'Descargar' },
 ]
 
 export default function Nav() {
