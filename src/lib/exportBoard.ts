@@ -5,6 +5,11 @@ import type {
   MarkerType,
 } from '../types/board'
 import { TOKEN_SCALE } from '../content/boardAssets'
+import {
+  getAbilityShapeForToken,
+  metersToPixels,
+} from '../content/abilityShapes'
+import { getMapScale, type MapScale } from './valorantMaps'
 
 type Size = { x: number; y: number }
 
@@ -147,6 +152,171 @@ function drawAbilityShape(
   ctx.fillText(glyph, token.pos.x * size.x, token.pos.y * size.y)
 }
 
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+async function drawProjectionIcon(
+  ctx: CanvasRenderingContext2D,
+  token: BoardToken,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+) {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fillStyle = '#0c0e11'
+  ctx.fill()
+  ctx.lineWidth = Math.max(1.5, r * 0.16)
+  ctx.strokeStyle = color
+  ctx.stroke()
+
+  const icon = token.displayIcon ?? token.image
+  if (icon) {
+    try {
+      const img = await loadImage(icon)
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(x, y, r * 0.84, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.drawImage(img, x - r * 0.84, y - r * 0.84, r * 1.68, r * 1.68)
+      ctx.restore()
+    } catch {
+      /* icon unavailable */
+    }
+  }
+
+  const slot = token.abilitySlot ?? token.slot
+  if (slot) {
+    const bx = x + r * 0.62
+    const by = y + r * 0.62
+    ctx.beginPath()
+    ctx.arc(bx, by, r * 0.46, 0, Math.PI * 2)
+    ctx.fillStyle = '#0c0e11'
+    ctx.fill()
+    ctx.lineWidth = r * 0.09
+    ctx.strokeStyle = color
+    ctx.stroke()
+    ctx.fillStyle = color
+    ctx.font = `600 ${r * 0.56}px system-ui, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(slot, bx, by)
+  }
+}
+
+async function drawTacticalProjection(
+  ctx: CanvasRenderingContext2D,
+  token: BoardToken,
+  size: Size,
+  mapScale: MapScale,
+) {
+  const config = getAbilityShapeForToken(token)
+  const min = Math.min(size.x, size.y)
+  const scale = clamp(token.scaleMultiplier ?? 1, 0.3, 6)
+  const ax = (token.xPercent ?? token.pos.x) * size.x
+  const ay = (token.yPercent ?? token.pos.y) * size.y
+  const rotation = ((token.rotationDeg ?? token.rotation ?? 0) * Math.PI) / 180
+  const color = token.color
+  const meter = (value: number) =>
+    metersToPixels(value, size, mapScale) * scale
+  const strokeWidth = Math.max(min * 0.0028, 1.5)
+  const iconR = clamp(min * 0.013, 8, 22)
+
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.fillStyle = color
+  ctx.lineWidth = strokeWidth
+
+  if (config.shape === 'smoke' || config.shape === 'zone') {
+    const r = Math.max(meter(config.radiusMeters ?? 4.5), min * 0.012)
+    ctx.beginPath()
+    ctx.arc(ax, ay, r, 0, Math.PI * 2)
+    ctx.globalAlpha = config.shape === 'zone' ? 0.14 : 0.3
+    ctx.fill()
+    ctx.globalAlpha = 1
+    if (config.shape === 'zone') {
+      ctx.setLineDash([r * 0.13, r * 0.1])
+    }
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.restore()
+    await drawProjectionIcon(ctx, token, ax, ay, iconR, color)
+    return
+  }
+
+  if (config.shape === 'wall') {
+    const length = Math.max(meter(config.lengthMeters ?? 9), min * 0.025)
+    const thickness = Math.max(
+      meter(config.widthMeters ?? 0.9),
+      min * 0.012,
+    )
+    ctx.save()
+    ctx.translate(ax, ay)
+    ctx.rotate(rotation)
+    ctx.globalAlpha = 0.34
+    ctx.beginPath()
+    ctx.rect(-length / 2, -thickness / 2, length, thickness)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.stroke()
+    ctx.restore()
+    ctx.restore()
+    await drawProjectionIcon(
+      ctx,
+      token,
+      ax,
+      ay,
+      Math.min(iconR, thickness * 0.9),
+      color,
+    )
+    return
+  }
+
+  if (config.shape === 'cone') {
+    const length = Math.max(meter(config.lengthMeters ?? 12), min * 0.03)
+    const half = (clamp(config.angleDeg ?? 56, 6, 120) * Math.PI) / 360
+    ctx.save()
+    ctx.translate(ax, ay)
+    ctx.rotate(rotation)
+    ctx.globalAlpha = 0.22
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(length * Math.cos(-half), length * Math.sin(-half))
+    ctx.arc(0, 0, length, -half, half)
+    ctx.closePath()
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.stroke()
+    ctx.restore()
+    ctx.restore()
+    await drawProjectionIcon(
+      ctx,
+      token,
+      ax + Math.cos(rotation) * length * 0.55,
+      ay + Math.sin(rotation) * length * 0.55,
+      iconR,
+      color,
+    )
+    return
+  }
+
+  const ring = meter(config.ringMeters ?? 0)
+  const nodeR = Math.max(min * 0.016, 10)
+  if (ring > 0) {
+    ctx.globalAlpha = 0.75
+    ctx.beginPath()
+    ctx.arc(ax, ay, ring, 0, Math.PI * 2)
+    ctx.setLineDash([ring * 0.08, ring * 0.07])
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.globalAlpha = 1
+  }
+  ctx.restore()
+  await drawProjectionIcon(ctx, token, ax, ay, nodeR, color)
+}
+
 async function drawAbilityIcon(
   ctx: CanvasRenderingContext2D,
   token: BoardToken,
@@ -202,14 +372,21 @@ async function drawToken(
   token: BoardToken,
   size: Size,
   base: number,
+  mapScale: MapScale,
 ) {
-  if (token.kind === 'ability' && token.image) {
-    await drawAbilityIcon(ctx, token, size)
-    return
-  }
-
-  if (token.kind === 'ability' && token.shape) {
-    drawAbilityShape(ctx, token, size, Math.min(size.x, size.y))
+  if (token.kind === 'ability') {
+    if (token.abilityShape || token.abilityUuid) {
+      await drawTacticalProjection(ctx, token, size, mapScale)
+      return
+    }
+    if (token.image) {
+      await drawAbilityIcon(ctx, token, size)
+      return
+    }
+    if (token.shape) {
+      drawAbilityShape(ctx, token, size, Math.min(size.x, size.y))
+      return
+    }
     return
   }
 
@@ -360,11 +537,17 @@ function drawMarkerGlyph(
 
 type RenderArgs = {
   imageUrl: string
+  mapName: string
   content: BoardContent
 }
 
-export async function renderBoardPng({ imageUrl, content }: RenderArgs) {
+export async function renderBoardPng({
+  imageUrl,
+  mapName,
+  content,
+}: RenderArgs) {
   const map = await loadImage(imageUrl)
+  const mapScale = await getMapScale(mapName)
   const size: Size = { x: map.naturalWidth, y: map.naturalHeight }
   const scale = Math.min(1, 2600 / Math.max(size.x, size.y))
   const canvas = document.createElement('canvas')
@@ -383,7 +566,9 @@ export async function renderBoardPng({ imageUrl, content }: RenderArgs) {
   for (const stroke of content.strokes) drawStroke(ctx, stroke, size, min)
 
   const base = min * TOKEN_SCALE
-  for (const token of content.tokens) await drawToken(ctx, token, size, base)
+  for (const token of content.tokens) {
+    await drawToken(ctx, token, size, base, mapScale)
+  }
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {

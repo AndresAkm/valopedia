@@ -13,6 +13,27 @@ function trim(past: BoardContent[]) {
   return past.length > HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT) : past
 }
 
+function patchToken(token: BoardToken, patch: Partial<BoardToken>): BoardToken {
+  const next = { ...token, ...patch }
+  if (patch.pos) {
+    next.xPercent = patch.pos.x
+    next.yPercent = patch.pos.y
+  }
+  if (patch.rotation !== undefined) {
+    next.rotationDeg = patch.rotation
+  }
+  if (patch.xPercent !== undefined) {
+    next.pos = { ...next.pos, x: patch.xPercent }
+  }
+  if (patch.yPercent !== undefined) {
+    next.pos = { ...next.pos, y: patch.yPercent }
+  }
+  if (patch.rotationDeg !== undefined) {
+    next.rotation = patch.rotationDeg
+  }
+  return next
+}
+
 type Action =
   | { type: 'commit'; update: (prev: BoardContent) => BoardContent }
   | { type: 'live'; update: (prev: BoardContent) => BoardContent }
@@ -116,7 +137,10 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
       update: (prev) => ({
         ...prev,
         tokens: prev.tokens.filter(
-          (token) => token.id !== agentId && token.agentId !== agentId,
+          (token) =>
+            token.id !== agentId &&
+            token.agentId !== agentId &&
+            token.agentInstanceId !== agentId,
         ),
       }),
     })
@@ -128,7 +152,31 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
       update: (prev) => ({
         ...prev,
         tokens: prev.tokens.map((token) =>
-          token.id === id ? { ...token, pos } : token,
+          token.id === id ? patchToken(token, { pos }) : token,
+        ),
+      }),
+    })
+  }, [])
+
+  const updateToken = useCallback((id: string, patch: Partial<BoardToken>) => {
+    dispatch({
+      type: 'live',
+      update: (prev) => ({
+        ...prev,
+        tokens: prev.tokens.map((token) =>
+          token.id === id ? patchToken(token, patch) : token,
+        ),
+      }),
+    })
+  }, [])
+
+  const commitToken = useCallback((id: string, patch: Partial<BoardToken>) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => ({
+        ...prev,
+        tokens: prev.tokens.map((token) =>
+          token.id === id ? patchToken(token, patch) : token,
         ),
       }),
     })
@@ -174,6 +222,8 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     removeToken,
     removeAgent,
     moveToken,
+    updateToken,
+    commitToken,
     addStroke,
     removeStroke,
     clear,

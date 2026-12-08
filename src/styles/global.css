@@ -771,10 +771,11 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.55rem;
+  padding: 0.4rem 0.7rem;
   font-size: 0.8rem;
   color: var(--paper-dim);
   border: 1px solid var(--line);
+  border-radius: 4px;
   cursor: help;
   transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
@@ -2752,7 +2753,7 @@ main {
 .boardpage__main {
   flex: 1;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr) 210px;
   min-height: 0;
 }
 
@@ -2791,6 +2792,11 @@ main {
   background-clip: padding-box;
 }
 
+.board__palette--right {
+  border-right: none;
+  border-left: 1px solid var(--line);
+}
+
 .boardpage__tools {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
@@ -2818,12 +2824,22 @@ main {
 }
 
 .board__palettetitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.board__palettemeta {
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: var(--brass);
 }
 
 .board__agents {
@@ -2833,6 +2849,7 @@ main {
 }
 
 .board__agentbtn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2847,6 +2864,31 @@ main {
 .board__agentbtn:hover {
   transform: translateY(-2px);
   background: var(--ink);
+}
+
+.board__agentbtn.is-active,
+.board__markerbtn.is-active {
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+
+.board__agentbtn:disabled,
+.board__markerbtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.board__agentcount,
+.board__markercount {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  font-size: 0.52rem;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--brass);
+  border-radius: 999px;
 }
 
 .board__agentbtn img {
@@ -2876,6 +2918,7 @@ main {
 }
 
 .board__markerbtn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3059,6 +3102,95 @@ main {
   cursor: pointer;
 }
 
+.board__projection {
+  cursor: grab;
+}
+
+.board__projection:active {
+  cursor: grabbing;
+}
+
+.board__projhandle {
+  cursor: pointer;
+}
+
+.board__shapepanel {
+  position: absolute;
+  top: 0.7rem;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.3rem 0.4rem;
+  overflow-x: auto;
+  background: rgba(15, 20, 25, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.55rem;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.9);
+  transform: translateX(-50%);
+  scrollbar-width: thin;
+}
+
+.board__shapelabel {
+  margin-right: 0.1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.board__shapebtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.28rem 0.45rem;
+  font-size: 0.72rem;
+  color: var(--paper-dim);
+  white-space: nowrap;
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.board__shapebtn:hover {
+  color: var(--paper);
+  border-color: var(--line-strong);
+}
+
+.board__shapebtn.is-active {
+  color: var(--ink);
+  background: var(--brass);
+  border-color: var(--brass);
+}
+
+.board__shapebtn span[aria-hidden] {
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.board__shapedel {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.85rem;
+  color: var(--paper-dim);
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.board__shapedel:hover {
+  color: #fff;
+  background: var(--crimson);
+  border-color: var(--crimson);
+}
+
 .board__loading {
   position: absolute;
   inset: 0;
@@ -3139,19 +3271,25 @@ main {
     flex: 0 0 auto;
     flex-direction: row;
     gap: 1rem;
-    max-height: 32vh;
+    max-height: 26vh;
     padding: 0.6rem 0.75rem;
     overflow-x: auto;
     overflow-y: hidden;
     border-right: none;
+    border-left: none;
     border-top: 1px solid var(--line);
+  }
+
+  .board__palette--right {
+    order: 3;
   }
 
   .board__palettegroup:first-child {
     flex: 1 1 auto;
   }
 
-  .board__agents {
+  .board__agents,
+  .board__markers {
     display: flex;
     gap: 0.4rem;
   }
@@ -3159,6 +3297,11 @@ main {
   .board__agentbtn {
     flex: 0 0 auto;
     width: 3.5rem;
+  }
+
+  .board__markerbtn {
+    flex: 0 0 auto;
+    width: 4.25rem;
   }
 
   .boardpage__badge {
@@ -3179,6 +3322,10 @@ main {
 
   .board__toolgroup {
     flex: 0 0 auto;
+  }
+
+  .board__shapetext {
+    display: none;
   }
 }
 

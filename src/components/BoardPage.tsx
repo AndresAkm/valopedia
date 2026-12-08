@@ -5,12 +5,23 @@ import { agents } from '../content/agents'
 import { getAgentImage } from '../content/agentImages'
 import { maps } from '../content/maps'
 import { getCenitalImage } from '../content/cenitalImages'
-import { MARKER_PRESETS, type MarkerPreset } from '../content/markers'
+import {
+  MARKER_PRESETS,
+  isRepeatableMarker,
+  type MarkerPreset,
+} from '../content/markers'
 import {
   DRAW_COLORS,
+  MAX_AGENTS_PER_AGENT,
+  MAX_AGENTS_TOTAL,
+  MAX_SPIKES,
   ROLE_HEX,
   STROKE_WIDTHS,
 } from '../content/boardAssets'
+import {
+  abilityUuidFor,
+  getAbilityShapeConfig,
+} from '../content/abilityShapes'
 import { createId } from '../lib/id'
 import type { AgentAbility } from '../lib/valorantApi'
 import { useBoardHistory } from '../hooks/useBoardHistory'
@@ -31,13 +42,6 @@ const TOOLS: { id: BoardTool; label: string; glyph: string }[] = [
   { id: 'line', label: 'Línea', glyph: '／' },
   { id: 'eraser', label: 'Goma', glyph: '⌫' },
 ]
-
-function jitteredCenter(): Vec2 {
-  return {
-    x: 0.5 + (Math.random() - 0.5) * 0.08,
-    y: 0.5 + (Math.random() - 0.5) * 0.08,
-  }
-}
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -83,6 +87,8 @@ export default function BoardPage() {
     removeToken,
     removeAgent,
     moveToken,
+    updateToken,
+    commitToken,
     addStroke,
     removeStroke,
     clear,
@@ -125,7 +131,10 @@ export default function BoardPage() {
   }, [tokens, selectedId])
 
   useEffect(() => {
-    if (placing && !tokens.some((token) => token.id === placing.agentId)) {
+    if (
+      placing?.kind === 'ability' &&
+      !tokens.some((token) => token.id === placing.agentId)
+    ) {
       setPlacing(null)
     }
   }, [tokens, placing])
@@ -135,6 +144,18 @@ export default function BoardPage() {
     const timer = window.setTimeout(() => setNotice(null), 2800)
     return () => window.clearTimeout(timer)
   }, [notice])
+
+  const agentCounts: Record<string, number> = {}
+  let agentTotal = 0
+  let spikeCount = 0
+  for (const token of tokens) {
+    if (token.kind === 'agent') {
+      agentTotal += 1
+      agentCounts[token.label] = (agentCounts[token.label] ?? 0) + 1
+    } else if (token.kind === 'marker' && token.markerType === 'spike') {
+      spikeCount += 1
+    }
+  }
 
   function deleteSelected() {
     if (!selectedId) return
@@ -146,27 +167,130 @@ export default function BoardPage() {
 
   function pickAbility(agentId: string, ability: AgentAbility) {
     setPlacing((prev) =>
-      prev && prev.agentId === agentId && prev.ability.slot === ability.slot
+      prev?.kind === 'ability' &&
+      prev.agentId === agentId &&
+      prev.ability.slot === ability.slot
         ? null
-        : { agentId, ability },
+        : { kind: 'ability', agentId, ability },
     )
     setTool('select')
   }
 
-  function placeAbility(agentId: string, ability: AgentAbility, pos: Vec2) {
-    const agent = tokens.find((token) => token.id === agentId)
-    const id = createId('a')
+  function pickAgent(agent: Agent) {
+    const count = agentCounts[agent.name] ?? 0
+    if (count >= MAX_AGENTS_PER_AGENT) {
+      setNotice(
+        `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`,
+      )
+      return
+    }
+    if (agentTotal >= MAX_AGENTS_TOTAL) {
+      setNotice(`Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`)
+      return
+    }
+    setPlacing((prev) =>
+      prev?.kind === 'agent' && prev.agent.name === agent.name
+        ? null
+        : { kind: 'agent', agent },
+    )
+    setSelectedId(null)
+    setTool('select')
+  }
+
+  function pickMarker(preset: MarkerPreset) {
+    if (preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
+      setNotice(`Solo puedes colocar ${MAX_SPIKES} Spike por tablero`)
+      return
+    }
+    setPlacing((prev) =>
+      prev?.kind === 'marker' && prev.preset.type === preset.type
+        ? null
+        : { kind: 'marker', preset },
+    )
+    setSelectedId(null)
+    setTool('select')
+  }
+
+  function place(target: PlaceTarget, pos: Vec2) {
+    if (target.kind === 'ability') {
+      const agent = tokens.find((token) => token.id === target.agentId)
+      const agentName = agent?.label ?? ''
+      const ability = target.ability
+      const config = getAbilityShapeConfig(agentName, ability.slot, ability.name)
+      const icon = ability.icon ?? undefined
+      addToken({
+        id: createId('a'),
+        kind: 'ability',
+        label: ability.name,
+        image: icon,
+        displayIcon: icon,
+        agentId: target.agentId,
+        agentInstanceId: target.agentId,
+        slot: ability.slot,
+        abilitySlot: ability.slot,
+        abilityUuid: abilityUuidFor(agentName, ability.slot),
+        abilityShape: config.shape,
+        scaleMultiplier: 1,
+        pos,
+        xPercent: pos.x,
+        yPercent: pos.y,
+        rotation: 0,
+        rotationDeg: 0,
+        color: agent?.color ?? config.color ?? '#ede7db',
+      })
+      setPlacing(null)
+      setSelectedId(null)
+      return
+    }
+
+    if (target.kind === 'marker') {
+      const preset = target.preset
+      if (preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
+        setNotice(`Solo puedes colocar ${MAX_SPIKES} Spike por tablero`)
+        setPlacing(null)
+        return
+      }
+      addToken({
+        id: createId('m'),
+        kind: 'marker',
+        label: preset.label,
+        markerType: preset.type,
+        pos,
+        xPercent: pos.x,
+        yPercent: pos.y,
+        rotation: 0,
+        color: preset.color,
+      })
+      setSelectedId(null)
+      if (!isRepeatableMarker(preset.type)) setPlacing(null)
+      return
+    }
+
+    const agent = target.agent
+    const count = agentCounts[agent.name] ?? 0
+    if (count >= MAX_AGENTS_PER_AGENT || agentTotal >= MAX_AGENTS_TOTAL) {
+      setNotice(
+        count >= MAX_AGENTS_PER_AGENT
+          ? `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`
+          : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`,
+      )
+      setPlacing(null)
+      return
+    }
     addToken({
-      id,
-      kind: 'ability',
-      label: ability.name,
-      image: ability.icon ?? undefined,
-      agentId,
-      slot: ability.slot,
+      id: createId('t'),
+      kind: 'agent',
+      label: agent.name,
+      image: getAgentImage(agent.name),
+      role: agent.role,
       pos,
+      xPercent: pos.x,
+      yPercent: pos.y,
       rotation: 0,
-      color: agent?.color ?? '#ede7db',
+      color: ROLE_HEX[agent.role],
     })
+    setPlacing(null)
+    setSelectedId(null)
   }
 
   function cancelPlace() {
@@ -208,40 +332,10 @@ export default function BoardPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedId, undo, redo, removeToken, removeAgent, tokens])
 
-  function addAgent(agent: Agent) {
-    const id = createId('t')
-    addToken({
-      id,
-      kind: 'agent',
-      label: agent.name,
-      image: getAgentImage(agent.name),
-      role: agent.role,
-      pos: jitteredCenter(),
-      rotation: 0,
-      color: ROLE_HEX[agent.role],
-    })
-    setSelectedId(id)
-    setTool('select')
-  }
-
-  function addMarker(preset: MarkerPreset) {
-    const id = createId('m')
-    addToken({
-      id,
-      kind: 'marker',
-      label: preset.label,
-      markerType: preset.type,
-      pos: jitteredCenter(),
-      rotation: 0,
-      color: preset.color,
-    })
-    setSelectedId(id)
-    setTool('select')
-  }
-
   function clearBoard() {
     clear()
     setSelectedId(null)
+    setPlacing(null)
   }
 
   function changeMap(name: string) {
@@ -278,6 +372,7 @@ export default function BoardPage() {
     try {
       const blob = await renderBoardPng({
         imageUrl: activeImage,
+        mapName: activeMap.name,
         content: { tokens, strokes },
       })
       download(blob, exportFilename(activeMap.name, 'png'))
@@ -431,7 +526,10 @@ export default function BoardPage() {
                   ? 'board__toolbtn is-active'
                   : 'board__toolbtn'
               }
-              onClick={() => setTool(item.id)}
+              onClick={() => {
+                setTool(item.id)
+                if (item.id !== 'select') setPlacing(null)
+              }}
               aria-pressed={tool === item.id}
               title={item.label}
             >
@@ -494,19 +592,45 @@ export default function BoardPage() {
       </div>
 
       <div className="boardpage__main">
-        <aside className="board__palette" aria-label="Agregar tokens">
+        <aside
+          className="board__palette board__palette--left"
+          aria-label="Agregar agentes"
+        >
           <div className="board__palettegroup">
-            <h2 className="board__palettetitle">Agentes</h2>
+            <h2 className="board__palettetitle">
+              <span>Agentes</span>
+              <span className="board__palettemeta">
+                {agentTotal}/{MAX_AGENTS_TOTAL}
+              </span>
+            </h2>
             <div className="board__agents">
               {agents.map((agent) => {
                 const image = getAgentImage(agent.name)
+                const count = agentCounts[agent.name] ?? 0
+                const maxed =
+                  count >= MAX_AGENTS_PER_AGENT ||
+                  agentTotal >= MAX_AGENTS_TOTAL
+                const active =
+                  placing?.kind === 'agent' &&
+                  placing.agent.name === agent.name
                 return (
                   <button
                     key={agent.name}
                     type="button"
-                    className="board__agentbtn"
-                    onClick={() => addAgent(agent)}
-                    title={`Agregar ${agent.name}`}
+                    className={
+                      active
+                        ? 'board__agentbtn is-active'
+                        : 'board__agentbtn'
+                    }
+                    onClick={() => pickAgent(agent)}
+                    disabled={maxed}
+                    title={
+                      maxed
+                        ? count >= MAX_AGENTS_PER_AGENT
+                          ? `${agent.name}: máximo ${MAX_AGENTS_PER_AGENT} por tablero`
+                          : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`
+                        : `Colocar ${agent.name} (${count}/${MAX_AGENTS_PER_AGENT})`
+                    }
                     style={{ borderColor: ROLE_HEX[agent.role] }}
                   >
                     {image ? (
@@ -515,31 +639,16 @@ export default function BoardPage() {
                       <span aria-hidden="true">{agent.name.slice(0, 2)}</span>
                     )}
                     <span className="board__agentname">{agent.name}</span>
+                    {count > 0 && (
+                      <span className="board__agentcount">
+                        {count}/{MAX_AGENTS_PER_AGENT}
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
           </div>
-
-          <div className="board__palettegroup">
-            <h2 className="board__palettetitle">Marcadores</h2>
-            <div className="board__markers">
-              {MARKER_PRESETS.map((preset) => (
-                <button
-                  key={preset.type}
-                  type="button"
-                  className="board__markerbtn"
-                  onClick={() => addMarker(preset)}
-                  title={preset.description}
-                  style={{ borderColor: preset.color }}
-                >
-                  <MarkerGlyph type={preset.type} color={preset.color} size={22} />
-                  <span className="board__markername">{preset.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
         </aside>
 
         <BoardCanvas
@@ -553,16 +662,69 @@ export default function BoardPage() {
           strokeWidth={width}
           placing={placing}
           onMoveToken={moveToken}
+          onUpdateToken={updateToken}
           onSelectToken={setSelectedId}
           onBeginGesture={beginGesture}
           onEndGesture={endGesture}
           onAddStroke={addStroke}
           onEraseStroke={removeStroke}
           onPickAbility={pickAbility}
-          onPlaceAbility={placeAbility}
+          onPlace={place}
           onCancelPlace={cancelPlace}
           onDeleteToken={deleteToken}
+          onChangeShape={(id, shape) =>
+            commitToken(id, { abilityShape: shape })
+          }
         />
+
+        <aside
+          className="board__palette board__palette--right"
+          aria-label="Agregar marcadores"
+        >
+          <div className="board__palettegroup">
+            <h2 className="board__palettetitle">Marcadores</h2>
+            <div className="board__markers">
+              {MARKER_PRESETS.map((preset) => {
+                const maxed =
+                  preset.type === 'spike' && spikeCount >= MAX_SPIKES
+                const active =
+                  placing?.kind === 'marker' &&
+                  placing.preset.type === preset.type
+                return (
+                  <button
+                    key={preset.type}
+                    type="button"
+                    className={
+                      active
+                        ? 'board__markerbtn is-active'
+                        : 'board__markerbtn'
+                    }
+                    onClick={() => pickMarker(preset)}
+                    disabled={maxed}
+                    title={
+                      maxed
+                        ? `Solo ${MAX_SPIKES} Spike por tablero`
+                        : preset.description
+                    }
+                    style={{ borderColor: preset.color }}
+                  >
+                    <MarkerGlyph
+                      type={preset.type}
+                      color={preset.color}
+                      size={22}
+                    />
+                    <span className="board__markername">{preset.label}</span>
+                    {preset.type === 'spike' && (
+                      <span className="board__markercount">
+                        {spikeCount}/{MAX_SPIKES}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   )

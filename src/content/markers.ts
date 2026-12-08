@@ -7,6 +7,12 @@ export interface MarkerPreset {
   color: string
 }
 
+const REPEATABLE_MARKERS = new Set<MarkerType>(['watching', 'caution', 'support', 'mark'])
+
+export function isRepeatableMarker(type: MarkerType): boolean {
+  return REPEATABLE_MARKERS.has(type)
+}
+
 export const MARKER_PRESETS: MarkerPreset[] = [
   {
     type: 'spike',
@@ -24,7 +30,7 @@ export const MARKER_PRESETS: MarkerPreset[] = [
     type: 'watching',
     label: 'Vigilando',
     description: 'Cubriendo o mirando esa zona',
-    color: '#3ddc84',
+    color: '#a678ff',
   },
   {
     type: 'support',

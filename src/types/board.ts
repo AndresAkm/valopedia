@@ -8,6 +8,8 @@ export type Vec2 = { x: number; y: number }
 
 export type TokenShapeType = 'circle' | 'line' | 'cone' | 'rect'
 
+export type TacticalShapeType = 'smoke' | 'wall' | 'zone' | 'cone' | 'marker'
+
 export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
 
 export type MarkerType = 'spike' | 'caution' | 'watching' | 'support' | 'mark'
@@ -28,7 +30,16 @@ export interface BoardToken {
   glyph?: string
   fillOpacity?: number
   agentId?: string
+  agentInstanceId?: string
   slot?: AbilitySlot
+  abilitySlot?: AbilitySlot
+  abilityUuid?: string
+  abilityShape?: TacticalShapeType
+  displayIcon?: string
+  scaleMultiplier?: number
+  xPercent?: number
+  yPercent?: number
+  rotationDeg?: number
   markerType?: MarkerType
   pos: Vec2
   rotation: number
