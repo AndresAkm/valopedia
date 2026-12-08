@@ -262,7 +262,11 @@ export default function BoardPage() {
         color: preset.color,
       })
       setSelectedId(null)
-      if (!isRepeatableMarker(preset.type)) setPlacing(null)
+      const keepPlacing =
+        isRepeatableMarker(preset.type) &&
+        placing?.kind === 'marker' &&
+        placing.preset.type === preset.type
+      if (!keepPlacing) setPlacing(null)
       return
     }
 
@@ -629,12 +633,25 @@ export default function BoardPage() {
                         ? count >= MAX_AGENTS_PER_AGENT
                           ? `${agent.name}: máximo ${MAX_AGENTS_PER_AGENT} por tablero`
                           : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`
-                        : `Colocar ${agent.name} (${count}/${MAX_AGENTS_PER_AGENT})`
+                        : `Arrastra o coloca a ${agent.name} (${count}/${MAX_AGENTS_PER_AGENT})`
                     }
                     style={{ borderColor: ROLE_HEX[agent.role] }}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(
+                        'application/x-agent',
+                        JSON.stringify(agent),
+                      )
+                      event.dataTransfer.effectAllowed = 'copy'
+                    }}
                   >
                     {image ? (
-                      <img src={image} alt="" loading="lazy" />
+                      <img
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                        draggable={false}
+                      />
                     ) : (
                       <span aria-hidden="true">{agent.name.slice(0, 2)}</span>
                     )}
@@ -704,9 +721,17 @@ export default function BoardPage() {
                     title={
                       maxed
                         ? `Solo ${MAX_SPIKES} Spike por tablero`
-                        : preset.description
+                        : `${preset.description} · Arrastra o coloca`
                     }
                     style={{ borderColor: preset.color }}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(
+                        'application/x-marker',
+                        JSON.stringify(preset),
+                      )
+                      event.dataTransfer.effectAllowed = 'copy'
+                    }}
                   >
                     <MarkerGlyph
                       type={preset.type}

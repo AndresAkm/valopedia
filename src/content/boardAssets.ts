@@ -8,6 +8,7 @@ export const ROLE_HEX: Record<Role, string> = {
 }
 
 export const TOKEN_SCALE = 0.024
+export const AGENT_TOKEN_SCALE = 0.014
 
 export const SPIKE_COLOR = '#b23a36'
 

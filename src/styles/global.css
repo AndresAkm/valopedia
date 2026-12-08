@@ -2522,6 +2522,111 @@ main {
   box-shadow: 0 0 0 4px rgba(178, 58, 54, 0.22);
 }
 
+/* Meta promo */
+.strategy--meta .strategy__list li::before {
+  background: var(--brass);
+}
+
+.metaPromo__mock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(1rem, 2.4vw, 1.6rem);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 84% 0%, rgba(185, 139, 78, 0.14), transparent 55%),
+    var(--ink-2);
+}
+
+.metaPromo__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.metaPromo__tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.metaPromo__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: rgba(12, 14, 17, 0.55);
+}
+
+.metaPromo__rowhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.metaPromo__rowhead b {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper);
+}
+
+.metaPromo__rowhead span {
+  color: var(--muted);
+  font-size: 0.64rem;
+  text-align: right;
+}
+
+.metaPromo__agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.metaPromo__agent {
+  display: block;
+  width: clamp(30px, 3.6vw, 42px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--brass);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.9);
+}
+
+.metaPromo__agent img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+.metaPromo__maps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.metaPromo__maps span {
+  padding: 0.18rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 /* Board page */
 .boardpage {
   display: flex;

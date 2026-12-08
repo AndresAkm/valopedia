@@ -6,7 +6,7 @@ import type {
   TacticalShapeType,
   Vec2,
 } from '../../types/board'
-import { TOKEN_SCALE } from '../../content/boardAssets'
+import { AGENT_TOKEN_SCALE, TOKEN_SCALE } from '../../content/boardAssets'
 import {
   TACTICAL_SHAPES,
   getAbilityShapeForToken,
@@ -554,8 +554,33 @@ export default function BoardCanvas({
 
   function handleDrop(event: React.DragEvent<SVGSVGElement>) {
     event.preventDefault()
+    if (!size) return
+    const point = normalize(clientToMap(event.clientX, event.clientY))
+
+    const agentRaw = event.dataTransfer.getData('application/x-agent')
+    if (agentRaw) {
+      try {
+        const agent = JSON.parse(agentRaw) as Agent
+        onPlace({ kind: 'agent', agent }, point)
+      } catch {
+        /* invalid payload */
+      }
+      return
+    }
+
+    const markerRaw = event.dataTransfer.getData('application/x-marker')
+    if (markerRaw) {
+      try {
+        const preset = JSON.parse(markerRaw) as MarkerPreset
+        onPlace({ kind: 'marker', preset }, point)
+      } catch {
+        /* invalid payload */
+      }
+      return
+    }
+
     const raw = event.dataTransfer.getData('application/x-ability')
-    if (!raw || !size) return
+    if (!raw) return
     try {
       const data = JSON.parse(raw) as {
         agentId: string
@@ -570,7 +595,6 @@ export default function BoardCanvas({
         description: data.description ?? '',
         icon: data.icon ?? null,
       }
-      const point = normalize(clientToMap(event.clientX, event.clientY))
       onPlace({ kind: 'ability', agentId: data.agentId, ability }, point)
     } catch {
       /* invalid payload */
@@ -589,6 +613,7 @@ export default function BoardCanvas({
   }
 
   const baseRadius = size ? Math.min(size.x, size.y) * TOKEN_SCALE : 0
+  const agentRadius = size ? Math.min(size.x, size.y) * AGENT_TOKEN_SCALE : 0
 
   function renderAbilityProjection(token: BoardToken) {
     if (!size) return null
@@ -678,7 +703,10 @@ export default function BoardCanvas({
             {tokens
               .filter((token) => token.kind !== 'ability')
               .map((token) => {
-                const r = baseRadius * (token.kind === 'marker' ? 0.72 : 1)
+                const r =
+                  token.kind === 'agent'
+                    ? agentRadius
+                    : baseRadius * (token.kind === 'marker' ? 0.72 : 1)
                 const ax = token.pos.x * size.x
                 const ay = token.pos.y * size.y
                 const clipId = `board-clip-${token.id}`

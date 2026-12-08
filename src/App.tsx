@@ -5,6 +5,7 @@ import AboutSection from './components/AboutSection'
 import AgentsSection from './components/AgentsSection'
 import MapsSection from './components/MapsSection'
 import StrategyPromo from './components/StrategyPromo'
+import MetaPromo from './components/MetaPromo'
 import ArsenalSection from './components/ArsenalSection'
 import RanksSection from './components/RanksSection'
 import DownloadSection from './components/DownloadSection'
@@ -58,6 +59,7 @@ export default function App() {
         <AgentsSection agentRequest={agentRequest} />
         <MapsSection />
         <StrategyPromo />
+        <MetaPromo />
         <ArsenalSection />
         <RanksSection />
         <DownloadSection />

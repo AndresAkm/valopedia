@@ -4,7 +4,7 @@ import type {
   BoardToken,
   MarkerType,
 } from '../types/board'
-import { TOKEN_SCALE } from '../content/boardAssets'
+import { AGENT_TOKEN_SCALE, TOKEN_SCALE } from '../content/boardAssets'
 import {
   getAbilityShapeForToken,
   metersToPixels,
@@ -390,7 +390,10 @@ async function drawToken(
     return
   }
 
-  const r = base * (token.kind === 'marker' ? 0.72 : 1)
+  const r =
+    token.kind === 'agent'
+      ? base * (AGENT_TOKEN_SCALE / TOKEN_SCALE)
+      : base * (token.kind === 'marker' ? 0.72 : 1)
   const ax = token.pos.x * size.x
   const ay = token.pos.y * size.y
 
