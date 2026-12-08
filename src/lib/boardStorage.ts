@@ -3,7 +3,7 @@ import type { BoardContent } from '../types/board'
 const STORAGE_PREFIX = 'valopedia.board.v1.'
 const STORAGE_VERSION = 1
 
-const EMPTY: BoardContent = { tokens: [], strokes: [] }
+const EMPTY: BoardContent = { tokens: [], strokes: [], rotated: false }
 
 function key(mapName: string) {
   return `${STORAGE_PREFIX}${mapName}`
@@ -26,7 +26,11 @@ export function loadBoard(mapName: string): BoardContent {
         : null
     const content = record?.content ?? parsed
     if (isContent(content)) {
-      return { tokens: content.tokens, strokes: content.strokes }
+      return {
+        tokens: content.tokens,
+        strokes: content.strokes,
+        rotated: content.rotated === true,
+      }
     }
   } catch {
     /* storage unavailable or corrupted */

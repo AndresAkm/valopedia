@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  BoardSide,
   BoardStroke,
   BoardToken,
   BoardTool,
   TacticalShapeType,
   Vec2,
 } from '../../types/board'
-import { AGENT_TOKEN_SCALE, TOKEN_SCALE } from '../../content/boardAssets'
+import {
+  AGENT_TOKEN_SCALE,
+  MARKER_TOKEN_SCALE,
+  SIDE_HEX,
+  TOKEN_SCALE,
+} from '../../content/boardAssets'
 import {
   TACTICAL_SHAPES,
   getAbilityShapeForToken,
@@ -50,6 +56,14 @@ type Drag =
       id: string
       center: Point
       baseLength: number
+    }
+  | {
+      mode: 'wall-width'
+      pointerId: number
+      id: string
+      center: Point
+      startDistance: number
+      startWidth: number
     }
   | { mode: 'draw'; pointerId: number }
   | { mode: 'erase'; pointerId: number }
@@ -114,6 +128,7 @@ type Props = {
   mapName: string
   tokens: BoardToken[]
   strokes: BoardStroke[]
+  rotated: boolean
   selectedId: string | null
   tool: BoardTool
   strokeColor: string
@@ -130,6 +145,7 @@ type Props = {
   onPlace: (target: PlaceTarget, pos: Vec2) => void
   onCancelPlace: () => void
   onDeleteToken: (id: string) => void
+  onChangeSide: (id: string, side: BoardSide) => void
   onChangeShape: (id: string, shape: TacticalShapeType) => void
 }
 
@@ -138,6 +154,7 @@ export default function BoardCanvas({
   mapName,
   tokens,
   strokes,
+  rotated,
   selectedId,
   tool,
   strokeColor,
@@ -154,6 +171,7 @@ export default function BoardCanvas({
   onPlace,
   onCancelPlace,
   onDeleteToken,
+  onChangeSide,
   onChangeShape,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -359,6 +377,27 @@ export default function BoardCanvas({
     }
   }
 
+  function startWallWidth(
+    event: React.PointerEvent<SVGElement>,
+    token: BoardToken,
+  ) {
+    if (!size) return
+    beginProjectionHandle(event, token)
+    const center = tokenCenter(token)
+    const map = clientToMap(event.clientX, event.clientY)
+    dragRef.current = {
+      mode: 'wall-width',
+      pointerId: event.pointerId,
+      id: token.id,
+      center,
+      startDistance: Math.max(
+        Math.hypot(map.x - center.x, map.y - center.y),
+        1,
+      ),
+      startWidth: token.widthMultiplier ?? 1,
+    }
+  }
+
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     const svg = svgRef.current
@@ -467,6 +506,22 @@ export default function BoardCanvas({
       onUpdateToken(drag.id, {
         rotationDeg: angle,
         scaleMultiplier: clamp((distance * 2) / drag.baseLength, 0.3, 6),
+      })
+      return
+    }
+
+    if (drag.mode === 'wall-width') {
+      const map = clientToMap(event.clientX, event.clientY)
+      const distance = Math.max(
+        Math.hypot(map.x - drag.center.x, map.y - drag.center.y),
+        1,
+      )
+      onUpdateToken(drag.id, {
+        widthMultiplier: clamp(
+          drag.startWidth * (distance / drag.startDistance),
+          0.2,
+          6,
+        ),
       })
       return
     }
@@ -598,6 +653,7 @@ export default function BoardCanvas({
 
   const baseRadius = size ? Math.min(size.x, size.y) * TOKEN_SCALE : 0
   const agentRadius = size ? Math.min(size.x, size.y) * AGENT_TOKEN_SCALE : 0
+  const markerRadius = size ? Math.min(size.x, size.y) * MARKER_TOKEN_SCALE : 0
 
   function renderAbilityProjection(token: BoardToken) {
     if (!size) return null
@@ -617,6 +673,7 @@ export default function BoardCanvas({
         onStartRotate={startRotate}
         onStartScale={startScale}
         onStartWallEnd={startWallEnd}
+        onStartWallWidth={startWallWidth}
       />
     )
   }
@@ -673,14 +730,20 @@ export default function BoardCanvas({
         >
           <g transform={`translate(${view.pan.x} ${view.pan.y}) scale(${view.zoom})`}>
             <rect x={0} y={0} width={size.x} height={size.y} fill="#0c0e11" />
-            <image
-              href={imageUrl}
-              x={0}
-              y={0}
-              width={size.x}
-              height={size.y}
-              preserveAspectRatio="xMidYMid meet"
-            />
+            <g
+              transform={
+                rotated ? `rotate(180 ${size.x / 2} ${size.y / 2})` : undefined
+              }
+            >
+              <image
+                href={imageUrl}
+                x={0}
+                y={0}
+                width={size.x}
+                height={size.y}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            </g>
 
             {strokes.map((stroke) => renderStroke(stroke, false))}
             {draft && renderStroke(draft, true)}
@@ -695,12 +758,18 @@ export default function BoardCanvas({
                 const r =
                   token.kind === 'agent'
                     ? agentRadius
-                    : baseRadius * (token.kind === 'marker' ? 0.72 : 1)
+                    : token.kind === 'marker'
+                      ? markerRadius
+                      : baseRadius
                 const ax = token.pos.x * size.x
                 const ay = token.pos.y * size.y
                 const clipId = `board-clip-${token.id}`
                 const selected = token.id === selectedId
                 const interactive = tool === 'select' && !placing
+                const auraColor =
+                  token.kind === 'agent'
+                    ? SIDE_HEX[token.side ?? 'ataque']
+                    : null
                 return (
                   <g
                     key={token.id}
@@ -711,7 +780,7 @@ export default function BoardCanvas({
                   >
                     {token.kind === 'agent' ? (
                       <>
-                        <circle r={r} fill="#0c0e11" stroke={token.color} strokeWidth={r * 0.14} />
+                        <circle r={r} fill="#0c0e11" stroke={auraColor ?? token.color} strokeWidth={r * 0.14} />
                         {token.image ? (
                           <>
                             <clipPath id={clipId}>
@@ -733,7 +802,7 @@ export default function BoardCanvas({
                             textAnchor="middle"
                             dominantBaseline="central"
                             fontSize={r}
-                            fill={token.color}
+                            fill={auraColor ?? token.color}
                             pointerEvents="none"
                           >
                             {token.label.slice(0, 2).toUpperCase()}
@@ -855,6 +924,30 @@ export default function BoardCanvas({
             ) : (
               <span aria-hidden="true">{selectedAgent.label.slice(0, 2)}</span>
             )}
+          </div>
+          <div className="board__dockside">
+            {(['ataque', 'defensa'] as const).map((side) => {
+              const active = (selectedAgent.side ?? 'ataque') === side
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  className={
+                    active ? 'board__sidebtn is-active' : 'board__sidebtn'
+                  }
+                  data-side={side}
+                  onClick={() => onChangeSide(selectedAgent.id, side)}
+                  title={
+                    side === 'ataque'
+                      ? 'Marcar agente como ataque'
+                      : 'Marcar agente como defensa'
+                  }
+                  aria-pressed={active}
+                >
+                  {side === 'ataque' ? 'ATK' : 'DEF'}
+                </button>
+              )
+            })}
           </div>
           <div className="board__dockslots">
             {status === 'loading' && <span className="board__dockstate">Cargando…</span>}

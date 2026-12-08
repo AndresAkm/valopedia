@@ -5,6 +5,11 @@ import {
   metersToPixels,
   type AbilityShapeConfig,
 } from '../../content/abilityShapes'
+import {
+  ABILITY_ICON_SCALE,
+  ABILITY_NODE_SCALE,
+  AGENT_TOKEN_SCALE,
+} from '../../content/boardAssets'
 
 type Point = { x: number; y: number }
 
@@ -32,6 +37,10 @@ type Props = {
     event: ReactPointerEvent<SVGElement>,
     token: BoardToken,
     end: -1 | 1,
+  ) => void
+  onStartWallWidth: (
+    event: ReactPointerEvent<SVGElement>,
+    token: BoardToken,
   ) => void
 }
 
@@ -63,6 +72,7 @@ export default function AbilityProjection({
   onStartRotate,
   onStartScale,
   onStartWallEnd,
+  onStartWallWidth,
 }: Props) {
   const minDim = Math.min(size.x, size.y)
   const ax = (token.xPercent ?? token.pos.x) * size.x
@@ -77,7 +87,10 @@ export default function AbilityProjection({
   const outlineWidth = Math.max(minDim * 0.0025, 1.5)
   const meter = (value: number) => metersToPixels(value, size, mapScale) * scale
 
-  const iconR = clamp(minDim * 0.013, 8, 22)
+  const iconR = Math.min(
+    clamp(minDim * ABILITY_ICON_SCALE, 6, 22),
+    minDim * AGENT_TOKEN_SCALE * 0.9,
+  )
 
   function iconNode(cx: number, cy: number, r: number) {
     return (
@@ -165,7 +178,13 @@ export default function AbilityProjection({
   let hit: React.ReactNode = null
 
   if (config.shape === 'smoke' || config.shape === 'zone') {
-    const r = Math.max(meter(config.radiusMeters ?? 4.5), minDim * 0.012)
+    const r =
+      config.shape === 'smoke' && config.smokeIconRatio
+        ? Math.max(
+            minDim * AGENT_TOKEN_SCALE * config.smokeIconRatio * scale,
+            minDim * 0.012,
+          )
+        : Math.max(meter(config.radiusMeters ?? 4.5), minDim * 0.012)
     const dashed = config.shape === 'zone'
     body = (
       <circle
@@ -211,7 +230,8 @@ export default function AbilityProjection({
       minDim * 0.025,
     )
     const thickness = Math.max(
-      meter(config.widthMeters ?? 0.9),
+      meter(config.widthMeters ?? 0.9) *
+        clamp(token.widthMultiplier ?? 1, 0.2, 6),
       minDim * 0.012,
     )
     body = (
@@ -221,7 +241,6 @@ export default function AbilityProjection({
           y={-thickness / 2}
           width={length}
           height={thickness}
-          rx={thickness / 2}
           fill={color}
           fillOpacity={0.34}
           stroke={color}
@@ -249,7 +268,6 @@ export default function AbilityProjection({
           y={-thickness / 2}
           width={length}
           height={thickness}
-          rx={thickness / 2}
           fill="none"
           stroke={SELECT_COLOR}
           strokeWidth={outlineWidth}
@@ -258,7 +276,10 @@ export default function AbilityProjection({
         />
         {handle(-length / 2, 0, '⇔', (event) => onStartWallEnd(event, token, -1))}
         {handle(length / 2, 0, '⇔', (event) => onStartWallEnd(event, token, 1))}
-        {handle(0, -thickness / 2 - handleR * 2.8, '↻', (event) =>
+        {handle(0, -thickness / 2 - handleR * 2.8, '⇕', (event) =>
+          onStartWallWidth(event, token),
+        )}
+        {handle(0, thickness / 2 + handleR * 2.8, '↻', (event) =>
           onStartRotate(event, token),
         )}
       </g>
@@ -303,7 +324,10 @@ export default function AbilityProjection({
     )
   } else {
     const ring = meter(config.ringMeters ?? 0)
-    const nodeR = Math.max(minDim * 0.016, 10)
+    const nodeR = Math.min(
+      Math.max(minDim * ABILITY_NODE_SCALE, 6),
+      minDim * AGENT_TOKEN_SCALE * 0.9,
+    )
     body = (
       <g>
         {ring > 0 && (

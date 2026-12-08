@@ -2674,16 +2674,114 @@ main {
   white-space: nowrap;
 }
 
-.boardpage__mapselect {
+.boardpage__mapwrap {
+  position: relative;
+}
+
+.boardpage__mapbtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.55rem 0.28rem 0.3rem;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--paper);
   background: var(--ink-2);
   border: 1px solid var(--line-strong);
-  padding: 0.3rem 0.5rem;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.boardpage__mapbtn:hover {
+  border-color: var(--brass);
+}
+
+.boardpage__mapbtn-thumb {
+  width: 2.4rem;
+  height: 1.35rem;
+  background-color: var(--ink);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.boardpage__mapbtn-name {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boardpage__mapbtn-caret {
+  font-size: 0.7rem;
+  color: var(--brass);
+}
+
+.boardpage__mappicker {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  z-index: 21;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.45rem;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: min(60vh, 28rem);
+  padding: 0.5rem;
+  overflow-y: auto;
+  background: rgba(12, 14, 17, 0.98);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.boardpage__mapcard {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 16 / 9;
+  padding: 0.45rem;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: left;
+  background-color: var(--ink);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--line);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.boardpage__mapcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 11, 13, 0.06) 18%,
+    rgba(9, 11, 13, 0.84) 100%
+  );
+}
+
+.boardpage__mapcard span {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+.boardpage__mapcard:hover {
+  border-color: var(--brass);
+}
+
+.boardpage__mapcard.is-active {
+  border-color: var(--brass);
+  box-shadow: inset 0 0 0 1px var(--brass);
 }
 
 .boardpage__actions {
@@ -3072,6 +3170,8 @@ main {
   background: var(--ink);
   overflow: hidden;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .board__svg {
@@ -3146,6 +3246,45 @@ main {
   color: var(--paper-dim);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.board__dockside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.board__sidebtn {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  transition: color 0.15s ease, border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.board__sidebtn[data-side='ataque'] {
+  color: #ff8a8f;
+  border-color: rgba(255, 70, 85, 0.45);
+}
+
+.board__sidebtn[data-side='defensa'] {
+  color: #8fbaff;
+  border-color: rgba(76, 154, 255, 0.45);
+}
+
+.board__sidebtn[data-side='ataque'].is-active {
+  color: #ff4655;
+  background: rgba(255, 70, 85, 0.14);
+  border-color: #ff4655;
+}
+
+.board__sidebtn[data-side='defensa'].is-active {
+  color: #4c9aff;
+  background: rgba(76, 154, 255, 0.14);
+  border-color: #4c9aff;
 }
 
 .board__dockslots {
@@ -3445,8 +3584,17 @@ main {
     font-size: 0.82rem;
   }
 
-  .boardpage__mapselect {
+  .boardpage__mapbtn {
     font-size: 0.8rem;
+  }
+
+  .boardpage__mappicker {
+    position: fixed;
+    top: 3.6rem;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    max-height: 50vh;
   }
 
   .boardpage__btn {

@@ -4,7 +4,14 @@ import type {
   BoardToken,
   MarkerType,
 } from '../types/board'
-import { AGENT_TOKEN_SCALE, TOKEN_SCALE } from '../content/boardAssets'
+import {
+  ABILITY_ICON_SCALE,
+  ABILITY_NODE_SCALE,
+  AGENT_TOKEN_SCALE,
+  MARKER_TOKEN_SCALE,
+  SIDE_HEX,
+  TOKEN_SCALE,
+} from '../content/boardAssets'
 import {
   getAbilityShapeForToken,
   metersToPixels,
@@ -31,7 +38,7 @@ function loadImage(src: string) {
   return pending
 }
 
-const ABILITY_RADIUS = 0.035
+const ABILITY_RADIUS = 0.012
 
 function drawStroke(
   ctx: CanvasRenderingContext2D,
@@ -221,7 +228,10 @@ async function drawTacticalProjection(
   const meter = (value: number) =>
     metersToPixels(value, size, mapScale) * scale
   const strokeWidth = Math.max(min * 0.0028, 1.5)
-  const iconR = clamp(min * 0.013, 8, 22)
+  const iconR = Math.min(
+    clamp(min * ABILITY_ICON_SCALE, 6, 22),
+    min * AGENT_TOKEN_SCALE * 0.9,
+  )
 
   ctx.save()
   ctx.strokeStyle = color
@@ -229,7 +239,13 @@ async function drawTacticalProjection(
   ctx.lineWidth = strokeWidth
 
   if (config.shape === 'smoke' || config.shape === 'zone') {
-    const r = Math.max(meter(config.radiusMeters ?? 4.5), min * 0.012)
+    const r =
+      config.shape === 'smoke' && config.smokeIconRatio
+        ? Math.max(
+            min * AGENT_TOKEN_SCALE * config.smokeIconRatio * scale,
+            min * 0.012,
+          )
+        : Math.max(meter(config.radiusMeters ?? 4.5), min * 0.012)
     ctx.beginPath()
     ctx.arc(ax, ay, r, 0, Math.PI * 2)
     ctx.globalAlpha = config.shape === 'zone' ? 0.14 : 0.3
@@ -248,7 +264,8 @@ async function drawTacticalProjection(
   if (config.shape === 'wall') {
     const length = Math.max(meter(config.lengthMeters ?? 9), min * 0.025)
     const thickness = Math.max(
-      meter(config.widthMeters ?? 0.9),
+      meter(config.widthMeters ?? 0.9) *
+        clamp(token.widthMultiplier ?? 1, 0.2, 6),
       min * 0.012,
     )
     ctx.save()
@@ -302,7 +319,10 @@ async function drawTacticalProjection(
   }
 
   const ring = meter(config.ringMeters ?? 0)
-  const nodeR = Math.max(min * 0.016, 10)
+  const nodeR = Math.min(
+    Math.max(min * ABILITY_NODE_SCALE, 6),
+    min * AGENT_TOKEN_SCALE * 0.9,
+  )
   if (ring > 0) {
     ctx.globalAlpha = 0.75
     ctx.beginPath()
@@ -392,7 +412,9 @@ async function drawToken(
   const r =
     token.kind === 'agent'
       ? base * (AGENT_TOKEN_SCALE / TOKEN_SCALE)
-      : base * (token.kind === 'marker' ? 0.72 : 1)
+      : token.kind === 'marker'
+        ? base * (MARKER_TOKEN_SCALE / TOKEN_SCALE)
+        : base
   const ax = token.pos.x * size.x
   const ay = token.pos.y * size.y
 
@@ -417,7 +439,7 @@ async function drawToken(
   ctx.fillStyle = '#0c0e11'
   ctx.fill()
   ctx.lineWidth = r * 0.14
-  ctx.strokeStyle = token.color
+  ctx.strokeStyle = token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
   ctx.stroke()
 
   if (token.kind === 'agent' && token.image) {
@@ -433,7 +455,7 @@ async function drawToken(
       /* face unavailable */
     }
   } else {
-    ctx.fillStyle = token.color
+    ctx.fillStyle = token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
     ctx.font = `600 ${r}px system-ui, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -562,7 +584,13 @@ export async function renderBoardPng({
   ctx.scale(scale, scale)
   ctx.fillStyle = '#0c0e11'
   ctx.fillRect(0, 0, size.x, size.y)
+  ctx.save()
+  if (content.rotated) {
+    ctx.translate(size.x, size.y)
+    ctx.rotate(Math.PI)
+  }
   ctx.drawImage(map, 0, 0, size.x, size.y)
+  ctx.restore()
 
   const min = Math.min(size.x, size.y)
   for (const stroke of content.strokes) drawStroke(ctx, stroke, size, min)
@@ -612,6 +640,7 @@ export function parseBoardJson(
       content: {
         tokens: content.tokens as BoardToken[],
         strokes: content.strokes as BoardStroke[],
+        rotated: content.rotated === true,
       },
     }
   } catch {

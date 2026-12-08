@@ -18,7 +18,7 @@ export const MARKER_PRESETS: MarkerPreset[] = [
     type: 'spike',
     label: 'Spike',
     description: 'Marcar la posición de la Spike',
-    color: '#b23a36',
+    color: '#ffffff',
   },
   {
     type: 'caution',

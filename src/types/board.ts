@@ -26,6 +26,7 @@ export interface BoardToken {
   label: string
   image?: string
   role?: Role
+  side?: BoardSide
   shape?: TokenShape
   glyph?: string
   fillOpacity?: number
@@ -37,6 +38,7 @@ export interface BoardToken {
   abilityShape?: TacticalShapeType
   displayIcon?: string
   scaleMultiplier?: number
+  widthMultiplier?: number
   xPercent?: number
   yPercent?: number
   rotationDeg?: number
@@ -57,6 +59,7 @@ export interface BoardStroke {
 export interface BoardContent {
   tokens: BoardToken[]
   strokes: BoardStroke[]
+  rotated?: boolean
 }
 
 export interface Board extends BoardContent {

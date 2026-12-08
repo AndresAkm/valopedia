@@ -1,9 +1,10 @@
 import { useCallback, useReducer } from 'react'
 import type { BoardContent, BoardStroke, BoardToken, Vec2 } from '../types/board'
+import { invertBoardContent } from '../lib/boardOrientation'
 
 const HISTORY_LIMIT = 80
 
-const EMPTY: BoardContent = { tokens: [], strokes: [] }
+const EMPTY: BoardContent = { tokens: [], strokes: [], rotated: false }
 
 function same(a: BoardContent, b: BoardContent) {
   return JSON.stringify(a) === JSON.stringify(b)
@@ -203,6 +204,10 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     dispatch({ type: 'commit', update: () => EMPTY })
   }, [])
 
+  const invert = useCallback(() => {
+    dispatch({ type: 'commit', update: invertBoardContent })
+  }, [])
+
   const undo = useCallback(() => dispatch({ type: 'undo' }), [])
   const redo = useCallback(() => dispatch({ type: 'redo' }), [])
   const beginGesture = useCallback(() => dispatch({ type: 'begin' }), [])
@@ -216,6 +221,7 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
   return {
     tokens: state.present.tokens,
     strokes: state.present.strokes,
+    rotated: state.present.rotated ?? false,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
     addToken,
@@ -227,6 +233,7 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     addStroke,
     removeStroke,
     clear,
+    invert,
     undo,
     redo,
     beginGesture,

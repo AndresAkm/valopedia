@@ -5,6 +5,7 @@ import { agents } from '../content/agents'
 import { getAgentImage } from '../content/agentImages'
 import { maps } from '../content/maps'
 import { getCenitalImage } from '../content/cenitalImages'
+import { getMapImage } from '../content/mapImages'
 import {
   MARKER_PRESETS,
   isRepeatableMarker,
@@ -90,6 +91,8 @@ export default function BoardPage() {
   const [color, setColor] = useState<string>(DRAW_COLORS[0])
   const [width, setWidth] = useState<number>(STROKE_WIDTHS[1])
   const [fullscreen, setFullscreen] = useState(false)
+  const [mapPickerOpen, setMapPickerOpen] = useState(false)
+  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const [hydratedMap, setHydratedMap] = useState<string | null>(null)
   const [exportingPng, setExportingPng] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -100,6 +103,7 @@ export default function BoardPage() {
   const {
     tokens,
     strokes,
+    rotated,
     canUndo,
     canRedo,
     addToken,
@@ -111,6 +115,7 @@ export default function BoardPage() {
     addStroke,
     removeStroke,
     clear,
+    invert,
     undo,
     redo,
     beginGesture,
@@ -138,16 +143,26 @@ export default function BoardPage() {
   useEffect(() => {
     if (hydratedMap !== selectedMap) return
     const timer = window.setTimeout(() => {
-      saveBoard(selectedMap, { tokens, strokes })
+      saveBoard(selectedMap, { tokens, strokes, rotated })
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [tokens, strokes, selectedMap, hydratedMap])
+  }, [tokens, strokes, rotated, selectedMap, hydratedMap])
 
   useEffect(() => {
     if (selectedId && !tokens.some((token) => token.id === selectedId)) {
       setSelectedId(null)
     }
   }, [tokens, selectedId])
+
+  useEffect(() => {
+    if (!mapPickerOpen) return
+    function onPointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return
+      if (!mapWrapRef.current?.contains(event.target)) setMapPickerOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [mapPickerOpen])
 
   useEffect(() => {
     if (
@@ -306,6 +321,7 @@ export default function BoardPage() {
       label: agent.name,
       image: getAgentImage(agent.name),
       role: agent.role,
+      side: 'ataque',
       pos,
       xPercent: pos.x,
       yPercent: pos.y,
@@ -349,6 +365,7 @@ export default function BoardPage() {
       if (event.key === 'Escape') {
         setSelectedId(null)
         setPlacing(null)
+        setMapPickerOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -362,8 +379,9 @@ export default function BoardPage() {
   }
 
   function changeMap(name: string) {
+    setMapPickerOpen(false)
     if (name === selectedMap) return
-    saveBoard(selectedMap, { tokens, strokes })
+    saveBoard(selectedMap, { tokens, strokes, rotated })
     setSelectedMap(name)
     setPlacing(null)
   }
@@ -386,8 +404,14 @@ export default function BoardPage() {
 
   const activeMap = current
   const activeImage = imageUrl
+  const activeMapArt = getMapImage(activeMap.name) ?? activeImage
   const empty = tokens.length === 0 && strokes.length === 0
   const drawing = tool !== 'select'
+  const selectedToken = selectedId
+    ? tokens.find((token) => token.id === selectedId) ?? null
+    : null
+  const colorTarget = tool === 'select' ? selectedToken : null
+  const activeColor = colorTarget?.color ?? color
 
   async function exportPng() {
     if (exportingPng) return
@@ -396,7 +420,7 @@ export default function BoardPage() {
       const blob = await renderBoardPng({
         imageUrl: activeImage,
         mapName: activeMap.name,
-        content: { tokens, strokes },
+        content: { tokens, strokes, rotated },
       })
       download(blob, exportFilename(activeMap.name, 'png'))
     } catch {
@@ -408,7 +432,7 @@ export default function BoardPage() {
 
   function exportJson() {
     const blob = new Blob(
-      [buildBoardJson(activeMap.name, { tokens, strokes })],
+      [buildBoardJson(activeMap.name, { tokens, strokes, rotated })],
       { type: 'application/json' },
     )
     download(blob, exportFilename(activeMap.name, 'json'))
@@ -444,18 +468,55 @@ export default function BoardPage() {
         </a>
         <div className="boardpage__meta">
           <span className="boardpage__badge">Tablero táctico · Beta</span>
-          <select
-            className="boardpage__mapselect"
-            value={selectedMap}
-            onChange={(event) => changeMap(event.target.value)}
-            aria-label="Elegir mapa"
-          >
-            {available.map((map) => (
-              <option key={map.name} value={map.name}>
-                {map.name}
-              </option>
-            ))}
-          </select>
+          <div className="boardpage__mapwrap" ref={mapWrapRef}>
+            <button
+              type="button"
+              className="boardpage__mapbtn"
+              onClick={() => setMapPickerOpen((open) => !open)}
+              aria-haspopup="listbox"
+              aria-expanded={mapPickerOpen}
+              aria-label="Elegir mapa"
+            >
+              <span
+                className="boardpage__mapbtn-thumb"
+                style={{ backgroundImage: `url("${activeMapArt}")` }}
+              />
+              <span className="boardpage__mapbtn-name">{activeMap.name}</span>
+              <span className="boardpage__mapbtn-caret" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+            {mapPickerOpen && (
+              <div
+                className="boardpage__mappicker"
+                role="listbox"
+                aria-label="Mapas disponibles"
+              >
+                {available.map((map) => {
+                  const thumb = getMapImage(map.name) ?? getCenitalImage(map.name)
+                  return (
+                    <button
+                      key={map.name}
+                      type="button"
+                      role="option"
+                      aria-selected={map.name === selectedMap}
+                      className={
+                        map.name === selectedMap
+                          ? 'boardpage__mapcard is-active'
+                          : 'boardpage__mapcard'
+                      }
+                      style={{
+                        backgroundImage: thumb ? `url("${thumb}")` : undefined,
+                      }}
+                      onClick={() => changeMap(map.name)}
+                    >
+                      <span>{map.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
         <div className="boardpage__actions">
           <button
@@ -477,6 +538,14 @@ export default function BoardPage() {
             title="Rehacer (Ctrl+Shift+Z)"
           >
             ↷
+          </button>
+          <button
+            type="button"
+            className="boardpage__btn"
+            onClick={invert}
+            title="Rotar el mapa 180° para cambiar la perspectiva"
+          >
+            Invertir
           </button>
           <button
             type="button"
@@ -568,22 +637,34 @@ export default function BoardPage() {
 
         <div
           className={
-            drawing ? 'board__toolgroup' : 'board__toolgroup is-disabled'
+            drawing || colorTarget
+              ? 'board__toolgroup'
+              : 'board__toolgroup is-disabled'
           }
         >
-          <span className="board__toollabel">Color</span>
+          <span className="board__toollabel">
+            {colorTarget ? 'Color elemento' : 'Color'}
+          </span>
           {DRAW_COLORS.map((hex) => (
             <button
               key={hex}
               type="button"
               className={
-                color === hex ? 'board__color is-active' : 'board__color'
+                activeColor === hex ? 'board__color is-active' : 'board__color'
               }
               style={{ '--swatch': hex } as React.CSSProperties}
-              onClick={() => setColor(hex)}
-              disabled={!drawing}
+              onClick={() => {
+                setColor(hex)
+                if (colorTarget) commitToken(colorTarget.id, { color: hex })
+              }}
+              disabled={!drawing && !colorTarget}
               aria-label={`Color ${hex}`}
-              aria-pressed={color === hex}
+              aria-pressed={activeColor === hex}
+              title={
+                colorTarget
+                  ? 'Cambiar color del elemento seleccionado'
+                  : 'Color de dibujo'
+              }
             />
           ))}
         </div>
@@ -696,6 +777,7 @@ export default function BoardPage() {
           mapName={current.name}
           tokens={tokens}
           strokes={strokes}
+          rotated={rotated}
           selectedId={selectedId}
           tool={tool}
           strokeColor={color}
@@ -712,6 +794,7 @@ export default function BoardPage() {
           onPlace={place}
           onCancelPlace={cancelPlace}
           onDeleteToken={deleteToken}
+          onChangeSide={(id, side) => commitToken(id, { side })}
           onChangeShape={(id, shape) =>
             commitToken(id, { abilityShape: shape })
           }

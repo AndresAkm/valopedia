@@ -8,6 +8,7 @@ export interface AbilityShapeConfig {
   widthMeters?: number
   angleDeg?: number
   ringMeters?: number
+  smokeIconRatio?: number
   color?: string
 }
 
@@ -97,37 +98,37 @@ const ABILITY_SHAPES: Record<string, AbilityShapeConfig> = {
   'hush:X': entry('zone', { radiusMeters: 5 }),
 
   'brimstone:C': entry('zone', { radiusMeters: 4 }),
-  'brimstone:Q': entry('smoke', { radiusMeters: 5 }),
+  'brimstone:Q': entry('smoke', { radiusMeters: 5, smokeIconRatio: 2.4 }),
   'brimstone:E': entry('zone', { radiusMeters: 4.4 }),
   'brimstone:X': entry('zone', { radiusMeters: 6 }),
 
-  'viper:C': entry('smoke', { radiusMeters: 4.5 }),
+  'viper:C': entry('smoke', { radiusMeters: 4.5, smokeIconRatio: 2.4 }),
   'viper:Q': entry('wall', { lengthMeters: 12, widthMeters: 0.9 }),
   'viper:E': entry('zone', { radiusMeters: 4 }),
-  'viper:X': entry('smoke', { radiusMeters: 7 }),
+  'viper:X': entry('smoke', { radiusMeters: 7, smokeIconRatio: 2.4 }),
 
   'omen:C': entry('cone', { lengthMeters: 11, angleDeg: 32 }),
-  'omen:Q': entry('smoke', { radiusMeters: 5 }),
+  'omen:Q': entry('smoke', { radiusMeters: 5, smokeIconRatio: 2.4 }),
   'omen:E': entry('marker'),
   'omen:X': entry('marker'),
 
   'astra:C': entry('zone', { radiusMeters: 4.5 }),
-  'astra:Q': entry('smoke', { radiusMeters: 4.5 }),
+  'astra:Q': entry('smoke', { radiusMeters: 4.5, smokeIconRatio: 2.45 }),
   'astra:E': entry('zone', { radiusMeters: 4.5 }),
   'astra:X': entry('wall', { lengthMeters: 14, widthMeters: 0.8 }),
 
   'harbor:C': entry('wall', { lengthMeters: 10, widthMeters: 1 }),
-  'harbor:Q': entry('smoke', { radiusMeters: 5 }),
+  'harbor:Q': entry('smoke', { radiusMeters: 5, smokeIconRatio: 2.4 }),
   'harbor:E': entry('zone', { radiusMeters: 4 }),
   'harbor:X': entry('wall', { lengthMeters: 14, widthMeters: 1 }),
 
   'clove:C': entry('zone', { radiusMeters: 4 }),
-  'clove:Q': entry('smoke', { radiusMeters: 4.5 }),
+  'clove:Q': entry('smoke', { radiusMeters: 4.5, smokeIconRatio: 2.4 }),
   'clove:E': entry('marker'),
   'clove:X': entry('marker'),
 
   'miks:C': entry('marker'),
-  'miks:Q': entry('smoke', { radiusMeters: 4.5 }),
+  'miks:Q': entry('smoke', { radiusMeters: 4.5, smokeIconRatio: 2.4 }),
   'miks:E': entry('zone', { radiusMeters: 4 }),
   'miks:X': entry('zone', { radiusMeters: 6 }),
 

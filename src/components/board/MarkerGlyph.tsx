@@ -9,6 +9,7 @@ type Props = {
 
 export default function MarkerGlyph({ type, color, size = 24 }: Props) {
   const clipId = useId()
+  const spikeMaskId = useId()
 
   return (
     <svg
@@ -19,7 +20,39 @@ export default function MarkerGlyph({ type, color, size = 24 }: Props) {
       focusable="false"
     >
       {type === 'spike' && (
-        <polygon points="0,-13.2 13.2,0 0,13.2 -13.2,0" fill={color} />
+        <svg x={-24} y={-24} width={48} height={48} viewBox="0 0 100 100">
+          <defs>
+            <mask id={spikeMaskId}>
+              <rect width="100" height="100" fill="white" />
+              <circle cx="50" cy="46" r="21.5" fill="black" />
+              <rect x="48.2" y="10" width="3.6" height="22" fill="black" />
+              <rect x="48.2" y="10" width="3.6" height="22" fill="black" transform="rotate(120 50 46)" />
+              <rect x="48.2" y="10" width="3.6" height="22" fill="black" transform="rotate(240 50 46)" />
+              <g transform="translate(26, 26)">
+                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
+                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+              </g>
+              <g transform="translate(74, 26)">
+                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
+                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+              </g>
+              <g transform="translate(50, 74)">
+                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
+                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+              </g>
+            </mask>
+          </defs>
+          <path
+            d="M 21 15 L 79 15 C 86 15, 90 21, 86.5 27.5 L 56.5 82 C 53.5 87.5, 46.5 87.5, 43.5 82 L 13.5 27.5 C 10 21, 14 15, 21 15 Z"
+            fill={color}
+            mask={`url(#${spikeMaskId})`}
+          />
+          <path
+            fillRule="evenodd"
+            fill={color}
+            d="M 50 28.5 L 65.2 37.25 L 65.2 54.75 L 50 63.5 L 34.8 54.75 L 34.8 37.25 Z M 50 37.5 L 42.6 41.75 L 42.6 50.25 L 50 54.5 L 57.4 50.25 L 57.4 41.75 Z"
+          />
+        </svg>
       )}
 
       {type === 'caution' && (
