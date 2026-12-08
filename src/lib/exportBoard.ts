@@ -10,6 +10,7 @@ import {
   metersToPixels,
 } from '../content/abilityShapes'
 import { getMapScale, type MapScale } from './valorantMaps'
+import { getArrowGeometry } from './arrowGeometry'
 
 type Size = { x: number; y: number }
 
@@ -55,8 +56,14 @@ function drawStroke(
     return
   }
 
+  const arrow = stroke.tool === 'arrow' ? getArrowGeometry(points, size, width) : null
+
   ctx.beginPath()
   points.forEach((point, index) => {
+    if (index === points.length - 1 && arrow) {
+      ctx.lineTo(arrow.shaftEnd.x, arrow.shaftEnd.y)
+      return
+    }
     const x = point.x * size.x
     const y = point.y * size.y
     if (index === 0) ctx.moveTo(x, y)
@@ -64,20 +71,12 @@ function drawStroke(
   })
   ctx.stroke()
 
-  if (stroke.tool === 'arrow') {
-    const a = points[points.length - 2]
-    const b = points[points.length - 1]
-    const ax = a.x * size.x
-    const ay = a.y * size.y
-    const bx = b.x * size.x
-    const by = b.y * size.y
-    const angle = Math.atan2(by - ay, bx - ax)
-    const len = Math.max(min * 0.022, width * 3.2)
-    const spread = Math.PI / 7
+  if (arrow) {
+    const [tip, left, right] = arrow.head
     ctx.beginPath()
-    ctx.moveTo(bx, by)
-    ctx.lineTo(bx - len * Math.cos(angle - spread), by - len * Math.sin(angle - spread))
-    ctx.lineTo(bx - len * Math.cos(angle + spread), by - len * Math.sin(angle + spread))
+    ctx.moveTo(tip.x, tip.y)
+    ctx.lineTo(left.x, left.y)
+    ctx.lineTo(right.x, right.y)
     ctx.closePath()
     ctx.fill()
   }

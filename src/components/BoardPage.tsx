@@ -35,12 +35,31 @@ import {
 import BoardCanvas, { type PlaceTarget } from './board/BoardCanvas'
 import MarkerGlyph from './board/MarkerGlyph'
 
+function EraserGlyph() {
+  return (
+    <svg
+      className="board__toolicon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8l9.6-9.6a2 2 0 0 1 2.8 0l5.6 5.6a2 2 0 0 1 0 2.8L13 21" />
+      <path d="M22 21H7" />
+      <path d="m5 11 9 9" />
+    </svg>
+  )
+}
+
 const TOOLS: { id: BoardTool; label: string; glyph: string }[] = [
   { id: 'select', label: 'Mover', glyph: '✥' },
   { id: 'pencil', label: 'Lápiz', glyph: '✎' },
   { id: 'arrow', label: 'Flecha', glyph: '➤' },
   { id: 'line', label: 'Línea', glyph: '／' },
-  { id: 'eraser', label: 'Goma', glyph: '⌫' },
+  { id: 'eraser', label: 'Goma', glyph: '' },
 ]
 
 function isTyping(target: EventTarget | null) {
@@ -537,7 +556,11 @@ export default function BoardPage() {
               aria-pressed={tool === item.id}
               title={item.label}
             >
-              <span aria-hidden="true">{item.glyph}</span>
+              {item.id === 'eraser' ? (
+                <EraserGlyph />
+              ) : (
+                <span aria-hidden="true">{item.glyph}</span>
+              )}
               <span className="board__toolbtn-label">{item.label}</span>
             </button>
           ))}

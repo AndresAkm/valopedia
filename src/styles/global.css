@@ -2801,6 +2801,12 @@ main {
   line-height: 1;
 }
 
+.board__toolicon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+
 .board__color {
   width: 1.35rem;
   height: 1.35rem;

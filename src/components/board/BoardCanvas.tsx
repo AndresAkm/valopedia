@@ -13,6 +13,7 @@ import {
   metersToPixels,
 } from '../../content/abilityShapes'
 import { createId } from '../../lib/id'
+import { getArrowGeometry } from '../../lib/arrowGeometry'
 import { useAgentAbilities } from '../../hooks/useAgentAbilities'
 import { useMapScale } from '../../hooks/useMapScale'
 import type { AgentAbility } from '../../lib/valorantApi'
@@ -106,23 +107,6 @@ function strokeHit(stroke: BoardStroke, mx: number, my: number, size: Point, tol
     }
   }
   return false
-}
-
-function arrowHead(points: Vec2[], size: Point, strokeWidth: number) {
-  const a = points[points.length - 2]
-  const b = points[points.length - 1]
-  const ax = a.x * size.x
-  const ay = a.y * size.y
-  const bx = b.x * size.x
-  const by = b.y * size.y
-  const angle = Math.atan2(by - ay, bx - ax)
-  const len = Math.max(Math.min(size.x, size.y) * 0.022, strokeWidth * 3.2)
-  const spread = Math.PI / 7
-  const p1x = bx - len * Math.cos(angle - spread)
-  const p1y = by - len * Math.sin(angle - spread)
-  const p2x = bx - len * Math.cos(angle + spread)
-  const p2y = by - len * Math.sin(angle + spread)
-  return `${bx},${by} ${p1x},${p1y} ${p2x},${p2y}`
 }
 
 type Props = {
@@ -640,11 +624,11 @@ export default function BoardCanvas({
   function renderStroke(stroke: BoardStroke, isDraft: boolean) {
     if (!size) return null
     const sw = stroke.width * Math.min(size.x, size.y)
-    const pts = stroke.points.map((p) => `${p.x * size.x},${p.y * size.y}`).join(' ')
-    const head =
-      stroke.tool === 'arrow' && stroke.points.length >= 2
-        ? arrowHead(stroke.points, size, sw)
-        : null
+    const arrow =
+      stroke.tool === 'arrow' ? getArrowGeometry(stroke.points, size, sw) : null
+    const linePoints = stroke.points.map((p) => ({ x: p.x * size.x, y: p.y * size.y }))
+    if (arrow) linePoints[linePoints.length - 1] = arrow.shaftEnd
+    const pts = linePoints.map((p) => `${p.x},${p.y}`).join(' ')
     return (
       <g key={stroke.id} opacity={isDraft ? 0.8 : 1}>
         <polyline
@@ -655,7 +639,12 @@ export default function BoardCanvas({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {head && <polygon points={head} fill={stroke.color} />}
+        {arrow && (
+          <polygon
+            points={arrow.head.map((p) => `${p.x},${p.y}`).join(' ')}
+            fill={stroke.color}
+          />
+        )}
       </g>
     )
   }
