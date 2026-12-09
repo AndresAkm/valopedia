@@ -32,7 +32,9 @@ export default function StrategyPromo() {
 
         <div className="strategy__visual" aria-hidden="true" data-reveal>
           <div className="strategy__mock">
-            {map && <img className="strategy__map" src={map} alt="" loading="lazy" />}
+            {map && (
+              <img className="strategy__map" src={map} alt="" loading="lazy" />
+            )}
             {previewTokens.map((token) => {
               const image = getAgentImage(token.name)
               if (!image) return null
@@ -40,7 +42,11 @@ export default function StrategyPromo() {
                 <span
                   key={token.name}
                   className="strategy__token"
-                  style={{ left: token.left, top: token.top, borderColor: token.color }}
+                  style={{
+                    left: token.left,
+                    top: token.top,
+                    borderColor: token.color,
+                  }}
                 >
                   <img src={image} alt="" loading="lazy" />
                 </span>

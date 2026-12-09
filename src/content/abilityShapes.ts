@@ -228,7 +228,9 @@ export function getAbilityShapeForToken(token: {
   abilityUuid?: string
   abilityShape?: TacticalShapeType
 }): AbilityShapeConfig {
-  const known = token.abilityUuid ? ABILITY_SHAPES[token.abilityUuid] : undefined
+  const known = token.abilityUuid
+    ? ABILITY_SHAPES[token.abilityUuid]
+    : undefined
   const shape = token.abilityShape ?? known?.shape ?? 'marker'
   return mergeConfig(shape, known)
 }

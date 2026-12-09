@@ -45,7 +45,11 @@ export default function MapsSection() {
           </div>
         </div>
 
-        <div className="mapviewer__picker" role="tablist" aria-label="Elegir mapa">
+        <div
+          className="mapviewer__picker"
+          role="tablist"
+          aria-label="Elegir mapa"
+        >
           {maps.map((map) => {
             const thumb = getMapImage(map.name)
             const active = map.name === current.name

@@ -53,7 +53,14 @@ function makeSoftTexture() {
   canvas.height = size
   const ctx = canvas.getContext('2d')
   if (ctx) {
-    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    const gradient = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2,
+    )
     gradient.addColorStop(0, 'rgba(255,255,255,1)')
     gradient.addColorStop(0.35, 'rgba(255,255,255,0.4)')
     gradient.addColorStop(1, 'rgba(255,255,255,0)')
@@ -70,7 +77,9 @@ function makeRing(radius: number, color: number, opacity: number) {
   const segments = 128
   for (let i = 0; i <= segments; i++) {
     const a = (i / segments) * TAU
-    points.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius))
+    points.push(
+      new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius),
+    )
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points)
   const material = new THREE.LineBasicMaterial({
@@ -153,8 +162,18 @@ function createEngine(
   const stars = new THREE.Points(starGeo, starMat)
   scene.add(stars)
 
-  const fxGeometries = [starGeo, lowRing.geometry, highRing.geometry, innerRing.geometry]
-  const fxMaterials = [starMat, lowRing.material, highRing.material, innerRing.material]
+  const fxGeometries = [
+    starGeo,
+    lowRing.geometry,
+    highRing.geometry,
+    innerRing.geometry,
+  ]
+  const fxMaterials = [
+    starMat,
+    lowRing.material,
+    highRing.material,
+    innerRing.material,
+  ]
 
   let items: Item[] = []
   let selected = initialSelected
@@ -170,10 +189,13 @@ function createEngine(
   const clock = new THREE.Clock()
   const parallax = new THREE.Vector2()
   const parallaxTarget = new THREE.Vector2()
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  ).matches
 
   function fitCover(texture: THREE.Texture) {
-    const image = texture.image as { width?: number; height?: number } | undefined
+    const image = texture.image as
+      { width?: number; height?: number } | undefined
     if (!image?.width || !image.height) return
     const imageAspect = image.width / image.height
     const cardAspect = CARD_W / CARD_H
@@ -201,7 +223,8 @@ function createEngine(
 
   function updateCamera(nextRadius: number) {
     const fitHeight = CARD_H * 1.52
-    const distance = fitHeight / (2 * Math.tan((camera.fov / 2) * (Math.PI / 180)))
+    const distance =
+      fitHeight / (2 * Math.tan((camera.fov / 2) * (Math.PI / 180)))
     camera.position.set(0, 0.06, nextRadius + distance)
     camera.lookAt(0, 0, 0)
   }
@@ -244,7 +267,8 @@ function createEngine(
         const mesh = object as THREE.Mesh
         if (mesh.geometry) mesh.geometry.dispose()
         const material = mesh.material
-        if (Array.isArray(material)) material.forEach((entry) => entry.dispose())
+        if (Array.isArray(material))
+          material.forEach((entry) => entry.dispose())
         else if (material) material.dispose()
       })
     }
@@ -261,7 +285,8 @@ function createEngine(
       ? selected
       : agents[0].name
     selected = featured
-    const featuredAgent = agents.find((agent) => agent.name === featured) ?? agents[0]
+    const featuredAgent =
+      agents.find((agent) => agent.name === featured) ?? agents[0]
     const roleColor = ROLE_COLORS[featuredAgent.role] ?? 0xb23a36
 
     bgGlowMat.color.setHex(roleColor)
@@ -271,13 +296,20 @@ function createEngine(
       const angle = index * step
       const baseY = Math.sin(angle * 2) * 0.16
       const card = new THREE.Group()
-      card.position.set(Math.sin(angle) * radius, baseY, Math.cos(angle) * radius)
+      card.position.set(
+        Math.sin(angle) * radius,
+        baseY,
+        Math.cos(angle) * radius,
+      )
       card.rotation.y = angle
 
       const materials: THREE.MeshBasicMaterial[] = []
       const pickables: THREE.Object3D[] = []
 
-      const borderMat = new THREE.MeshBasicMaterial({ color: 0x30363f, transparent: true })
+      const borderMat = new THREE.MeshBasicMaterial({
+        color: 0x30363f,
+        transparent: true,
+      })
       const border = new THREE.Mesh(
         new THREE.PlaneGeometry(CARD_W + 0.07, CARD_H + 0.07),
         borderMat,
@@ -286,13 +318,22 @@ function createEngine(
       card.add(border)
       materials.push(borderMat)
 
-      const bgMat = new THREE.MeshBasicMaterial({ color: 0x12151a, transparent: true })
+      const bgMat = new THREE.MeshBasicMaterial({
+        color: 0x12151a,
+        transparent: true,
+      })
       const bg = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W, CARD_H), bgMat)
       card.add(bg)
       materials.push(bgMat)
 
-      const imgMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })
-      const img = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W, CARD_H), imgMat)
+      const imgMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+      })
+      const img = new THREE.Mesh(
+        new THREE.PlaneGeometry(CARD_W, CARD_H),
+        imgMat,
+      )
       img.position.z = 0.001
       const url = getAgentImage(agent.name)
       if (url) imgMat.map = makeTexture(url)
@@ -303,7 +344,10 @@ function createEngine(
         color: ROLE_COLORS[agent.role] ?? 0xb23a36,
         transparent: true,
       })
-      const accent = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W, 0.05), accentMat)
+      const accent = new THREE.Mesh(
+        new THREE.PlaneGeometry(CARD_W, 0.05),
+        accentMat,
+      )
       accent.position.set(0, -CARD_H / 2 + 0.025, 0.003)
       card.add(accent)
       materials.push(accentMat)
@@ -316,7 +360,10 @@ function createEngine(
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W * 1.8, CARD_H * 1.55), glowMat)
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(CARD_W * 1.8, CARD_H * 1.55),
+        glowMat,
+      )
       glow.position.z = -0.09
       card.add(glow)
 
@@ -434,7 +481,8 @@ function createEngine(
     if (focus) {
       focus.t += dt / 0.85
       const t = Math.min(focus.t, 1)
-      group.rotation.y = focus.from + (focus.to - focus.from) * easeInOutCubic(t)
+      group.rotation.y =
+        focus.from + (focus.to - focus.from) * easeInOutCubic(t)
       if (t >= 1) {
         selected = focus.name
         focus = null
@@ -446,7 +494,8 @@ function createEngine(
         velocity *= 0.93
       } else {
         velocity = 0
-        if (!reduceMotion && now - lastInteraction > 3000) group.rotation.y += AUTO_SPEED * dt
+        if (!reduceMotion && now - lastInteraction > 3000)
+          group.rotation.y += AUTO_SPEED * dt
       }
     }
 
@@ -473,7 +522,9 @@ function createEngine(
       item.glowMat.opacity = Math.pow(visible, 0.9) * 0.55
       item.group.visible = facing > -0.2
       const targetScale = hoverName === item.agent.name ? 1.06 : 1
-      const nextScale = item.group.scale.x + (targetScale - item.group.scale.x) * Math.min(1, dt * 12)
+      const nextScale =
+        item.group.scale.x +
+        (targetScale - item.group.scale.x) * Math.min(1, dt * 12)
       item.group.scale.setScalar(nextScale)
     }
 
@@ -512,7 +563,8 @@ function createEngine(
         const mesh = object as THREE.Mesh
         if (mesh.geometry) mesh.geometry.dispose()
         const material = mesh.material
-        if (Array.isArray(material)) material.forEach((entry) => entry.dispose())
+        if (Array.isArray(material))
+          material.forEach((entry) => entry.dispose())
         else if (material) material.dispose()
       })
     }
@@ -530,7 +582,12 @@ function createEngine(
   return { build, setSelected, dispose }
 }
 
-export default function HeroOrbit({ agents, selectedName, onSelect, onActivate }: Props) {
+export default function HeroOrbit({
+  agents,
+  selectedName,
+  onSelect,
+  onActivate,
+}: Props) {
   const mountRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const onSelectRef = useRef(onSelect)

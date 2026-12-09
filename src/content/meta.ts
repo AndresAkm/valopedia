@@ -43,7 +43,11 @@ export const seasonHighlights = [
   },
 ]
 
-export const rankFilters: Array<{ id: RankFilter; label: string; hint?: string }> = [
+export const rankFilters: Array<{
+  id: RankFilter
+  label: string
+  hint?: string
+}> = [
   { id: 'todos', label: 'Todos' },
   { id: 'alto', label: 'Alto Elo', hint: 'Inmortal+' },
   { id: 'medios', label: 'Rangos medios' },
@@ -56,14 +60,16 @@ export const focusFilters: Array<{ id: FocusFilter; label: string }> = [
 ]
 
 export const rankRead: Record<RankFilter, string> = {
-  todos: 'Lectura mixta: el impacto individual y la utilidad de equipo pesan por igual.',
+  todos:
+    'Lectura mixta: el impacto individual y la utilidad de equipo pesan por igual.',
   alto: 'En Inmortal+ prioriza utilidad encadenada, información y control de mapa.',
   medios: 'En rangos medios rinde más la autosuficiencia y el impacto directo.',
 }
 
 export const focusRead: Record<FocusFilter, string> = {
   resumen: 'Vista global del parche 13.11 y su rotación competitiva.',
-  soloq: 'Cola individual: picks autosuficientes y duelos ganados por cuenta propia.',
+  soloq:
+    'Cola individual: picks autosuficientes y duelos ganados por cuenta propia.',
   coordinado: 'Premier y equipos: utilidad encadenada, macro y ejecuciones.',
 }
 
@@ -240,27 +246,135 @@ export const mapsOutOfRotation = [
   'Pearl',
 ]
 
-export const agentStats: Record<'winRate' | 'pickRate' | 'leastPicked', AgentStat[]> = {
+export const agentStats: Record<
+  'winRate' | 'pickRate' | 'leastPicked',
+  AgentStat[]
+> = {
   winRate: [
-    { name: 'Clove', role: 'Controlador', winRate: 54.85, pickRate: 50.0, kd: 0.96, trend: 'up' },
-    { name: 'Sage', role: 'Centinela', winRate: 53.37, pickRate: 31.44, kd: 0.93, trend: 'up' },
-    { name: 'Killjoy', role: 'Centinela', winRate: 51.56, pickRate: 7.63, kd: 0.99, trend: 'up' },
-    { name: 'Sova', role: 'Iniciador', winRate: 51.05, pickRate: 24.28, kd: 0.98, trend: 'flat' },
-    { name: 'Phoenix', role: 'Duelista', winRate: 51.02, pickRate: 22.76, kd: 1.05, trend: 'up' },
+    {
+      name: 'Clove',
+      role: 'Controlador',
+      winRate: 54.85,
+      pickRate: 50.0,
+      kd: 0.96,
+      trend: 'up',
+    },
+    {
+      name: 'Sage',
+      role: 'Centinela',
+      winRate: 53.37,
+      pickRate: 31.44,
+      kd: 0.93,
+      trend: 'up',
+    },
+    {
+      name: 'Killjoy',
+      role: 'Centinela',
+      winRate: 51.56,
+      pickRate: 7.63,
+      kd: 0.99,
+      trend: 'up',
+    },
+    {
+      name: 'Sova',
+      role: 'Iniciador',
+      winRate: 51.05,
+      pickRate: 24.28,
+      kd: 0.98,
+      trend: 'flat',
+    },
+    {
+      name: 'Phoenix',
+      role: 'Duelista',
+      winRate: 51.02,
+      pickRate: 22.76,
+      kd: 1.05,
+      trend: 'up',
+    },
   ],
   pickRate: [
-    { name: 'Clove', role: 'Controlador', winRate: 54.85, pickRate: 50.0, kd: 0.96, trend: 'up' },
-    { name: 'Chamber', role: 'Centinela', winRate: 48.98, pickRate: 43.15, kd: 1.11, trend: 'flat' },
-    { name: 'Jett', role: 'Duelista', winRate: 50.25, pickRate: 41.77, kd: 1.06, trend: 'flat' },
-    { name: 'Reyna', role: 'Duelista', winRate: 50.14, pickRate: 41.61, kd: 1.07, trend: 'down' },
-    { name: 'Sage', role: 'Centinela', winRate: 53.37, pickRate: 31.44, kd: 0.93, trend: 'up' },
+    {
+      name: 'Clove',
+      role: 'Controlador',
+      winRate: 54.85,
+      pickRate: 50.0,
+      kd: 0.96,
+      trend: 'up',
+    },
+    {
+      name: 'Chamber',
+      role: 'Centinela',
+      winRate: 48.98,
+      pickRate: 43.15,
+      kd: 1.11,
+      trend: 'flat',
+    },
+    {
+      name: 'Jett',
+      role: 'Duelista',
+      winRate: 50.25,
+      pickRate: 41.77,
+      kd: 1.06,
+      trend: 'flat',
+    },
+    {
+      name: 'Reyna',
+      role: 'Duelista',
+      winRate: 50.14,
+      pickRate: 41.61,
+      kd: 1.07,
+      trend: 'down',
+    },
+    {
+      name: 'Sage',
+      role: 'Centinela',
+      winRate: 53.37,
+      pickRate: 31.44,
+      kd: 0.93,
+      trend: 'up',
+    },
   ],
   leastPicked: [
-    { name: 'Harbor', role: 'Controlador', winRate: 45.9, pickRate: 1.69, kd: 0.94, trend: 'down' },
-    { name: 'Viper', role: 'Controlador', winRate: 48.16, pickRate: 1.94, kd: 1.0, trend: 'flat' },
-    { name: 'Astra', role: 'Controlador', winRate: 47.41, pickRate: 3.1, kd: 1.02, trend: 'down' },
-    { name: 'Veto', role: 'Centinela', winRate: 49.44, pickRate: 3.34, kd: 1.03, trend: 'up' },
-    { name: 'Vyse', role: 'Centinela', winRate: 50.16, pickRate: 5.08, kd: 1.01, trend: 'flat' },
+    {
+      name: 'Harbor',
+      role: 'Controlador',
+      winRate: 45.9,
+      pickRate: 1.69,
+      kd: 0.94,
+      trend: 'down',
+    },
+    {
+      name: 'Viper',
+      role: 'Controlador',
+      winRate: 48.16,
+      pickRate: 1.94,
+      kd: 1.0,
+      trend: 'flat',
+    },
+    {
+      name: 'Astra',
+      role: 'Controlador',
+      winRate: 47.41,
+      pickRate: 3.1,
+      kd: 1.02,
+      trend: 'down',
+    },
+    {
+      name: 'Veto',
+      role: 'Centinela',
+      winRate: 49.44,
+      pickRate: 3.34,
+      kd: 1.03,
+      trend: 'up',
+    },
+    {
+      name: 'Vyse',
+      role: 'Centinela',
+      winRate: 50.16,
+      pickRate: 5.08,
+      kd: 1.01,
+      trend: 'flat',
+    },
   ],
 }
 

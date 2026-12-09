@@ -8,7 +8,10 @@ type Props = {
 }
 
 function initials(name: string) {
-  return name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()
+  return name
+    .replace(/[^A-Za-z]/g, '')
+    .slice(0, 2)
+    .toUpperCase()
 }
 
 export default function AgentRoster({ agents, onSelect }: Props) {
@@ -22,11 +25,19 @@ export default function AgentRoster({ agents, onSelect }: Props) {
             key={agent.name}
             data-role={agent.role}
             data-reveal
-            style={{ '--reveal-delay': `${Math.min(index, 12) * 28}ms` } as CSSProperties}
+            style={
+              {
+                '--reveal-delay': `${Math.min(index, 12) * 28}ms`,
+              } as CSSProperties
+            }
           >
             <div className="agent-tile__portrait">
               {image ? (
-                <img src={image} alt={`Retrato de ${agent.name}`} loading="lazy" />
+                <img
+                  src={image}
+                  alt={`Retrato de ${agent.name}`}
+                  loading="lazy"
+                />
               ) : (
                 <span className="agent-tile__fallback" aria-hidden="true">
                   {initials(agent.name)}

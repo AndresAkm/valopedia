@@ -32,14 +32,16 @@ export default function MetaStrategyPromo() {
         <div className="metastrategy__copy" data-reveal>
           <span className="metastrategy__eyebrow">
             Del dato al plan
-            <span className="metastrategy__patch">Parche {seasonMeta.patch}</span>
+            <span className="metastrategy__patch">
+              Parche {seasonMeta.patch}
+            </span>
           </span>
           <h2 className="metastrategy__title" id="meta-estrategia-title">
             Convierte el meta en estrategia
           </h2>
           <p className="metastrategy__lede">
-            Cruza el map pool, el pulso de agentes y las sinergias del parche para
-            elegir qué jugar y cómo plantear la ronda.
+            Cruza el map pool, el pulso de agentes y las sinergias del parche
+            para elegir qué jugar y cómo plantear la ronda.
           </p>
           <ul className="metastrategy__list">
             <li>Mapa, bando y composición en una sola lectura</li>
@@ -78,7 +80,10 @@ export default function MetaStrategyPromo() {
                       loading="lazy"
                     />
                   )}
-                  <span className="metastrategy__side" data-side={featuredMap.side}>
+                  <span
+                    className="metastrategy__side"
+                    data-side={featuredMap.side}
+                  >
                     {SIDE_LABEL[featuredMap.side]}
                   </span>
                   <div className="metastrategy__tokens">
@@ -86,7 +91,10 @@ export default function MetaStrategyPromo() {
                       const image = getAgentImage(name)
                       if (!image) return null
                       return (
-                        <span className="metastrategy__token" key={`${name}-${index}`}>
+                        <span
+                          className="metastrategy__token"
+                          key={`${name}-${index}`}
+                        >
                           <img src={image} alt="" loading="lazy" />
                         </span>
                       )
@@ -98,7 +106,9 @@ export default function MetaStrategyPromo() {
                   <div className="metastrategy__mockline">
                     <span className="metastrategy__mocklabel">Mapa</span>
                     <b>{featuredMap.name}</b>
-                    <span className="metastrategy__mocknote">Comp recomendada</span>
+                    <span className="metastrategy__mocknote">
+                      Comp recomendada
+                    </span>
                   </div>
                   {soloqTier && (
                     <div className="metastrategy__mockline">

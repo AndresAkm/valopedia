@@ -18,7 +18,9 @@ function invertToken(token: BoardToken): BoardToken {
   const x = token.xPercent ?? token.pos.x
   const y = token.yPercent ?? token.pos.y
   const pos = rotate180({ x, y })
-  const rotation = normalizeAngle((token.rotationDeg ?? token.rotation ?? 0) + 180)
+  const rotation = normalizeAngle(
+    (token.rotationDeg ?? token.rotation ?? 0) + 180,
+  )
 
   return {
     ...token,
@@ -39,12 +41,10 @@ function invertStep(step: StrategyStep): StrategyStep {
     agents: step.agents.map(invertToken),
     abilities: step.abilities.map(invertToken),
     markers: step.markers.map(invertToken),
-    drawings: step.drawings.map(
-      (stroke): BoardStroke => ({
-        ...stroke,
-        points: stroke.points.map(rotate180),
-      }),
-    ),
+    drawings: step.drawings.map((stroke): BoardStroke => ({
+      ...stroke,
+      points: stroke.points.map(rotate180),
+    })),
   }
 }
 

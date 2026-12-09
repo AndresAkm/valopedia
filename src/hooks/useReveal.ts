@@ -7,7 +7,9 @@ export function useReveal() {
 
     if (reduce) {
       root.classList.add('reveal-ready')
-      document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'))
+      document
+        .querySelectorAll('[data-reveal]')
+        .forEach((el) => el.classList.add('is-in'))
       return () => root.classList.remove('reveal-ready')
     }
 

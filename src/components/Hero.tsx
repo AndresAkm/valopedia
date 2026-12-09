@@ -15,9 +15,15 @@ export default function Hero({ onOpenAgent }: Props) {
   const [role, setRole] = useState<Role>('Duelista')
   const [selected, setSelected] = useState('Jett')
 
-  const roleAgents = useMemo(() => agents.filter((agent) => agent.role === role), [role])
-  const featured = roleAgents.find((agent) => agent.name === selected) ?? roleAgents[0]
-  const featuredIndex = featured ? roleAgents.findIndex((agent) => agent.name === featured.name) : 0
+  const roleAgents = useMemo(
+    () => agents.filter((agent) => agent.role === role),
+    [role],
+  )
+  const featured =
+    roleAgents.find((agent) => agent.name === selected) ?? roleAgents[0]
+  const featuredIndex = featured
+    ? roleAgents.findIndex((agent) => agent.name === featured.name)
+    : 0
 
   function chooseRole(next: Role) {
     setRole(next)
@@ -27,7 +33,8 @@ export default function Hero({ onOpenAgent }: Props) {
 
   function cycle(direction: 1 | -1) {
     if (roleAgents.length === 0) return
-    const next = (featuredIndex + direction + roleAgents.length) % roleAgents.length
+    const next =
+      (featuredIndex + direction + roleAgents.length) % roleAgents.length
     setSelected(roleAgents[next].name)
   }
 
@@ -42,12 +49,19 @@ export default function Hero({ onOpenAgent }: Props) {
         <h1 className="hero__wordmark">Valopedia</h1>
         <p className="hero__lede">
           Agentes, mapas y arsenal de VALORANT, reunidos como un expediente de
-          campo. Consulta roles, habilidades y economía antes de la próxima partida.
+          campo. Consulta roles, habilidades y economía antes de la próxima
+          partida.
         </p>
         <div className="hero__actions">
-          <a className="btn btn--primary" href="#/tablero">Crear estrategia</a>
-          <a className="btn btn--ghost" href="#agentes">Explorar agentes</a>
-          <a className="btn btn--ghost" href="#mapas">Ver mapas</a>
+          <a className="btn btn--primary" href="#/tablero">
+            Crear estrategia
+          </a>
+          <a className="btn btn--ghost" href="#agentes">
+            Explorar agentes
+          </a>
+          <a className="btn btn--ghost" href="#mapas">
+            Ver mapas
+          </a>
         </div>
         <ul className="hero__stats" aria-label="Datos rápidos">
           <li>
@@ -66,7 +80,11 @@ export default function Hero({ onOpenAgent }: Props) {
       </div>
 
       <aside className="orbit" aria-label="Agentes destacados en 3D">
-        <div className="orbit__tabs" role="tablist" aria-label="Filtrar por rol">
+        <div
+          className="orbit__tabs"
+          role="tablist"
+          aria-label="Filtrar por rol"
+        >
           {roles.map((item) => (
             <button
               key={item}
@@ -81,7 +99,9 @@ export default function Hero({ onOpenAgent }: Props) {
         </div>
 
         <div className="orbit__stage">
-          <Suspense fallback={<div className="orbit__canvas" aria-hidden="true" />}>
+          <Suspense
+            fallback={<div className="orbit__canvas" aria-hidden="true" />}
+          >
             <HeroOrbit
               agents={roleAgents}
               selectedName={featured?.name ?? ''}
@@ -89,7 +109,9 @@ export default function Hero({ onOpenAgent }: Props) {
               onActivate={onOpenAgent}
             />
           </Suspense>
-          <span className="orbit__hint">Arrastra para girar · clic para abrir</span>
+          <span className="orbit__hint">
+            Arrastra para girar · clic para abrir
+          </span>
         </div>
 
         {featured && (

@@ -21,14 +21,16 @@ const BODY_PARTS: Array<{ key: BodyPart; label: string }> = [
 
 function formatStat(key: StatKey, value: number) {
   if (key === 'penetration') return PEN_LABELS[value - 1] ?? 'Media'
-  if (key === 'fireRate') return `${Number.isInteger(value) ? value : value.toFixed(1)}/s`
+  if (key === 'fireRate')
+    return `${Number.isInteger(value) ? value : value.toFixed(1)}/s`
   return String(value)
 }
 
 export default function ArsenalSection() {
   const [selectedId, setSelectedId] = useState(weapons[0].id)
   const [part, setPart] = useState<BodyPart | null>(null)
-  const selected = weapons.find((weapon) => weapon.id === selectedId) ?? weapons[0]
+  const selected =
+    weapons.find((weapon) => weapon.id === selectedId) ?? weapons[0]
   const damage = selected.damage
 
   return (
@@ -36,8 +38,8 @@ export default function ArsenalSection() {
       <div className="band__head" data-reveal>
         <h2 className="band__title">Arsenal</h2>
         <p className="band__lede">
-          Elige un arma para ver su ficha: daño por zona, cadencia, penetración y
-          cargador, según presupuesto y distancia.
+          Elige un arma para ver su ficha: daño por zona, cadencia, penetración
+          y cargador, según presupuesto y distancia.
         </p>
       </div>
 
@@ -74,7 +76,10 @@ export default function ArsenalSection() {
                     onMouseLeave={() => setPart(null)}
                   >
                     <title>Cuerpo: {damage.body}</title>
-                    <path className="man-shape" d="M42 58 L78 58 L84 112 L36 112 Z" />
+                    <path
+                      className="man-shape"
+                      d="M42 58 L78 58 L84 112 L36 112 Z"
+                    />
                   </g>
                   <g
                     className={`man-zone ${part === 'legs' ? 'is-active' : ''}`}
@@ -82,16 +87,45 @@ export default function ArsenalSection() {
                     onMouseLeave={() => setPart(null)}
                   >
                     <title>Pies: {damage.legs}</title>
-                    <rect className="man-shape" x="40" y="118" width="15" height="62" rx="4" />
-                    <rect className="man-shape" x="65" y="118" width="15" height="62" rx="4" />
+                    <rect
+                      className="man-shape"
+                      x="40"
+                      y="118"
+                      width="15"
+                      height="62"
+                      rx="4"
+                    />
+                    <rect
+                      className="man-shape"
+                      x="65"
+                      y="118"
+                      width="15"
+                      height="62"
+                      rx="4"
+                    />
                   </g>
-                  <text className="man-num man-num--head" x="60" y="29" textAnchor="middle">
+                  <text
+                    className="man-num man-num--head"
+                    x="60"
+                    y="29"
+                    textAnchor="middle"
+                  >
                     {damage.head}
                   </text>
-                  <text className="man-num man-num--body" x="60" y="92" textAnchor="middle">
+                  <text
+                    className="man-num man-num--body"
+                    x="60"
+                    y="92"
+                    textAnchor="middle"
+                  >
                     {damage.body}
                   </text>
-                  <text className="man-num man-num--legs" x="60" y="155" textAnchor="middle">
+                  <text
+                    className="man-num man-num--legs"
+                    x="60"
+                    y="155"
+                    textAnchor="middle"
+                  >
                     {damage.legs}
                   </text>
                 </svg>
@@ -120,9 +154,14 @@ export default function ArsenalSection() {
                   <li className="arsenal__stat" key={stat.key}>
                     <span className="arsenal__stat-label">{stat.label}</span>
                     <span className="arsenal__stat-bar">
-                      <span className="arsenal__stat-fill" style={{ width: `${width}%` }} />
+                      <span
+                        className="arsenal__stat-fill"
+                        style={{ width: `${width}%` }}
+                      />
                     </span>
-                    <span className="arsenal__stat-value">{formatStat(stat.key, value)}</span>
+                    <span className="arsenal__stat-value">
+                      {formatStat(stat.key, value)}
+                    </span>
                   </li>
                 )
               })}
@@ -130,8 +169,17 @@ export default function ArsenalSection() {
           </div>
 
           <div className="arsenal__figure">
-            <img className="arsenal__shadow" src={selected.image} alt="" aria-hidden="true" />
-            <img className="arsenal__img" src={selected.image} alt={selected.name} />
+            <img
+              className="arsenal__shadow"
+              src={selected.image}
+              alt=""
+              aria-hidden="true"
+            />
+            <img
+              className="arsenal__img"
+              src={selected.image}
+              alt={selected.name}
+            />
           </div>
         </div>
 

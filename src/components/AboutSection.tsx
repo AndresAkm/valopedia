@@ -78,7 +78,9 @@ export default function AboutSection() {
   const [activeRank, setActiveRank] = useState(ranks[0].name)
 
   const active = roles.find((role) => role.role === activeRole) ?? roles[0]
-  const roleAgents = agents.filter((agent) => agent.role === activeRole).slice(0, 3)
+  const roleAgents = agents
+    .filter((agent) => agent.role === activeRole)
+    .slice(0, 3)
   const rank = ranks.find((entry) => entry.name === activeRank) ?? ranks[0]
 
   return (
@@ -101,8 +103,8 @@ export default function AboutSection() {
           </p>
           <p>
             No se trata solo de apuntar. Cada agente aporta habilidades únicas y
-            cada ronda se decide con información, economía y reflejos. Es rápido,
-            cerebral y no perdona un solo error.
+            cada ronda se decide con información, economía y reflejos. Es
+            rápido, cerebral y no perdona un solo error.
           </p>
         </div>
 
@@ -141,9 +143,14 @@ export default function AboutSection() {
       <div className="roles" data-role={activeRole} data-reveal>
         <h3 className="about__h">Los cuatro roles</h3>
         <p className="about__sub">
-          Cada agente pertenece a un rol que define su trabajo dentro del equipo.
+          Cada agente pertenece a un rol que define su trabajo dentro del
+          equipo.
         </p>
-        <div className="roles__tabs" role="tablist" aria-label="Roles de agente">
+        <div
+          className="roles__tabs"
+          role="tablist"
+          aria-label="Roles de agente"
+        >
           {roles.map((role) => (
             <button
               key={role.role}
@@ -167,7 +174,11 @@ export default function AboutSection() {
               return (
                 <figure className="roles__agent" key={agent.name}>
                   {image ? (
-                    <img src={image} alt={`Retrato de ${agent.name}`} loading="lazy" />
+                    <img
+                      src={image}
+                      alt={`Retrato de ${agent.name}`}
+                      loading="lazy"
+                    />
                   ) : (
                     <span className="roles__agent-fallback">{agent.name}</span>
                   )}
@@ -183,7 +194,10 @@ export default function AboutSection() {
         <h3 className="about__h">Cómo se gana una partida</h3>
         <ol className="flow__list">
           {flowSteps.map((step, index) => (
-            <li key={step.n} className={activeStep === index ? 'is-active' : ''}>
+            <li
+              key={step.n}
+              className={activeStep === index ? 'is-active' : ''}
+            >
               <button
                 type="button"
                 aria-pressed={activeStep === index}
@@ -212,10 +226,10 @@ export default function AboutSection() {
           </figure>
           <div className="elo__body">
             <p className="elo__copy">
-              El competitivo usa puntos de clasificación (RR). Jugás cinco partidas
-              de colocación, recibís un rango y cada victoria te da RR mientras cada
-              derrota te lo quita. Al ascender de nivel volvés a empezar en 0 RR, y
-              cada nuevo acto reajusta tu posición.
+              El competitivo usa puntos de clasificación (RR). Jugás cinco
+              partidas de colocación, recibís un rango y cada victoria te da RR
+              mientras cada derrota te lo quita. Al ascender de nivel volvés a
+              empezar en 0 RR, y cada nuevo acto reajusta tu posición.
             </p>
             <div className="elo__ladder" role="tablist" aria-label="Rangos">
               {ranks.map((entry) => (
@@ -237,7 +251,8 @@ export default function AboutSection() {
                 <strong>{rank.name}</strong>
                 <p>{rank.note}</p>
                 <span className="elo__sub">
-                  {rank.subtiers} {rank.subtiers === 1 ? 'división' : 'divisiones'}
+                  {rank.subtiers}{' '}
+                  {rank.subtiers === 1 ? 'división' : 'divisiones'}
                 </span>
               </div>
             </div>

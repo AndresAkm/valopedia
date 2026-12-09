@@ -20,7 +20,10 @@ export default function AgentsSection({ agentRequest }: Props) {
   const [filter, setFilter] = useState<Role | 'Todos'>('Todos')
   const [selected, setSelected] = useState<string | null>(null)
   const detailRef = useRef<HTMLDivElement>(null)
-  const visible = filter === 'Todos' ? agents : agents.filter((agent) => agent.role === filter)
+  const visible =
+    filter === 'Todos'
+      ? agents
+      : agents.filter((agent) => agent.role === filter)
 
   useEffect(() => {
     if (!selected) return
@@ -61,12 +64,17 @@ export default function AgentsSection({ agentRequest }: Props) {
       <div className="band__head" data-reveal>
         <h2 className="band__title">Agentes</h2>
         <p className="band__lede">
-          Explora todo el plantel de un vistazo, o cambia el filtro para recorrer un
-          rol agente por agente en un carrusel automático.
+          Explora todo el plantel de un vistazo, o cambia el filtro para
+          recorrer un rol agente por agente en un carrusel automático.
         </p>
       </div>
 
-      <div className="filters" role="group" aria-label="Filtrar agentes por rol" data-reveal>
+      <div
+        className="filters"
+        role="group"
+        aria-label="Filtrar agentes por rol"
+        data-reveal
+      >
         {filters.map((item) => (
           <button
             key={item}
@@ -82,9 +90,18 @@ export default function AgentsSection({ agentRequest }: Props) {
       {filter === 'Todos' ? (
         <AgentRoster agents={visible} onSelect={openAgent} />
       ) : (
-        <div className="agent-detail" id="agente-detalle" ref={detailRef} data-reveal>
+        <div
+          className="agent-detail"
+          id="agente-detalle"
+          ref={detailRef}
+          data-reveal
+        >
           <div className="agent-detail__bar">
-            <button type="button" className="agent-detail__back" onClick={showAll}>
+            <button
+              type="button"
+              className="agent-detail__back"
+              onClick={showAll}
+            >
               ‹ Ver todos los agentes
             </button>
             <span className="agent-detail__hint">Rol: {filter}</span>

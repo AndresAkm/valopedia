@@ -91,9 +91,7 @@ function clampIndex(value: number, length: number) {
 
 function normalizeStep(value: unknown): StrategyStep {
   const record =
-    value && typeof value === 'object'
-      ? (value as Record<string, unknown>)
-      : {}
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const name =
     typeof record.name === 'string' && record.name.trim()
       ? record.name
@@ -172,5 +170,7 @@ export function normalizeContent(value: unknown): BoardContent {
 }
 
 export function activeStep(content: BoardContent): StrategyStep {
-  return content.steps[clampIndex(content.activeStepIndex, content.steps.length)]
+  return content.steps[
+    clampIndex(content.activeStepIndex, content.steps.length)
+  ]
 }

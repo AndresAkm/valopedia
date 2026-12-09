@@ -47,7 +47,11 @@ export default function AgentPulse({ stats, focusTier }: Props) {
   const focusMatches = rows.filter((row) => focusNames.has(row.name)).length
 
   return (
-    <section className="metasec" id="meta-agentes" aria-labelledby="meta-agentes-title">
+    <section
+      className="metasec"
+      id="meta-agentes"
+      aria-labelledby="meta-agentes-title"
+    >
       <div className="metasec__head" data-reveal>
         <div className="metasec__heading">
           <span className="metasec__index">SEC. 02</span>
@@ -56,14 +60,18 @@ export default function AgentPulse({ stats, focusTier }: Props) {
           </h2>
         </div>
         <p className="metasec__lede">
-          Rankings de win rate, pick rate y ausencias del parche 13.11. Cambia de
-          pestaña para leer cada cara del mismo meta.
+          Rankings de win rate, pick rate y ausencias del parche 13.11. Cambia
+          de pestaña para leer cada cara del mismo meta.
         </p>
         <span className="metasec__count">Top 05</span>
       </div>
 
       <div className="pulse" data-reveal>
-        <div className="pulse__tabs" role="tablist" aria-label="Ranking de agentes">
+        <div
+          className="pulse__tabs"
+          role="tablist"
+          aria-label="Ranking de agentes"
+        >
           {TABS.map((item) => (
             <button
               key={item.id}
@@ -122,7 +130,9 @@ export default function AgentPulse({ stats, focusTier }: Props) {
                   key={row.name}
                   data-role={row.role}
                 >
-                  <span className="pulse__rank">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="pulse__rank">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
 
                   <span className="pulse__agent">
                     <AgentAvatar name={row.name} role={row.role} size="sm" />
@@ -139,13 +149,17 @@ export default function AgentPulse({ stats, focusTier }: Props) {
                     <span className="pulse__metric">
                       <b>{fmt(row.winRate)}%</b>
                       <span className="pulse__meter">
-                        <span style={{ width: `${Math.min(row.winRate, 100)}%` }} />
+                        <span
+                          style={{ width: `${Math.min(row.winRate, 100)}%` }}
+                        />
                       </span>
                     </span>
                     <span className="pulse__metric">
                       <b>{fmt(row.pickRate)}%</b>
                       <span className="pulse__meter">
-                        <span style={{ width: `${Math.min(row.pickRate, 100)}%` }} />
+                        <span
+                          style={{ width: `${Math.min(row.pickRate, 100)}%` }}
+                        />
                       </span>
                     </span>
                     <span className="pulse__metric pulse__metric--kd">

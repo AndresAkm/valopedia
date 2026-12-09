@@ -13,13 +13,7 @@ export type TacticalShapeType = 'smoke' | 'wall' | 'zone' | 'cone' | 'marker'
 export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
 
 export type MarkerType =
-  | 'spike'
-  | 'caution'
-  | 'watching'
-  | 'support'
-  | 'mark'
-  | 'dead'
-  | 'anchor'
+  'spike' | 'caution' | 'watching' | 'support' | 'mark' | 'dead' | 'anchor'
 
 export interface TokenShape {
   type: TokenShapeType

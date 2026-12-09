@@ -24,7 +24,11 @@ export default function MapPool({ maps, outOfRotation }: Props) {
   const selectedImage = selected ? getMapImage(selected.name) : undefined
 
   return (
-    <section className="metasec" id="meta-mapas" aria-labelledby="meta-mapas-title">
+    <section
+      className="metasec"
+      id="meta-mapas"
+      aria-labelledby="meta-mapas-title"
+    >
       <div className="metasec__head" data-reveal>
         <div className="metasec__heading">
           <span className="metasec__index">SEC. 01</span>
@@ -36,7 +40,9 @@ export default function MapPool({ maps, outOfRotation }: Props) {
           Siete escenarios en rotación competitiva. Elige un mapa para desplegar
           su composición, notas tácticas y tips de ronda.
         </p>
-        <span className="metasec__count">{String(maps.length).padStart(2, '0')} mapas</span>
+        <span className="metasec__count">
+          {String(maps.length).padStart(2, '0')} mapas
+        </span>
       </div>
 
       <div className="mappool" data-reveal>
@@ -47,7 +53,9 @@ export default function MapPool({ maps, outOfRotation }: Props) {
 
             return (
               <button
-                className={isActive ? 'maprail__card is-active' : 'maprail__card'}
+                className={
+                  isActive ? 'maprail__card is-active' : 'maprail__card'
+                }
                 key={map.name}
                 type="button"
                 data-side={map.side}
@@ -81,7 +89,11 @@ export default function MapPool({ maps, outOfRotation }: Props) {
             <div className="mapdetail__head">
               <div className="mapdetail__media">
                 {selectedImage && (
-                  <img src={selectedImage} alt={`Vista de ${selected.name}`} loading="lazy" />
+                  <img
+                    src={selectedImage}
+                    alt={`Vista de ${selected.name}`}
+                    loading="lazy"
+                  />
                 )}
                 <span className="mapdetail__index" aria-hidden="true">
                   {String(selectedIndex + 1).padStart(2, '0')}
@@ -99,7 +111,9 @@ export default function MapPool({ maps, outOfRotation }: Props) {
                 <p className="mapdetail__focus">{selected.focus}</p>
 
                 <div className="sidetrend" data-side={selected.side}>
-                  <span className="sidetrend__pill">{SIDE_LABEL[selected.side]}</span>
+                  <span className="sidetrend__pill">
+                    {SIDE_LABEL[selected.side]}
+                  </span>
                   <span className="sidetrend__note">{selected.sideNote}</span>
                   <span className="sidetrend__track" aria-hidden="true">
                     <span className="sidetrend__marker" />
@@ -129,7 +143,12 @@ export default function MapPool({ maps, outOfRotation }: Props) {
                       <span className="mapcomp__role">{slot.role}</span>
                       <span className="mapcomp__avatars">
                         {slot.agents.map((agent) => (
-                          <AgentAvatar key={agent} name={agent} role={slot.role} size="sm" />
+                          <AgentAvatar
+                            key={agent}
+                            name={agent}
+                            role={slot.role}
+                            size="sm"
+                          />
                         ))}
                       </span>
                     </li>
@@ -137,7 +156,10 @@ export default function MapPool({ maps, outOfRotation }: Props) {
                 </ul>
               </section>
 
-              <section className="mapdetail__block" aria-labelledby="map-notes-title">
+              <section
+                className="mapdetail__block"
+                aria-labelledby="map-notes-title"
+              >
                 <h4 id="map-notes-title">Notas tácticas</h4>
                 <ul className="mapdetail__list">
                   {selected.notes.map((note) => (
@@ -146,7 +168,10 @@ export default function MapPool({ maps, outOfRotation }: Props) {
                 </ul>
               </section>
 
-              <section className="mapdetail__block" aria-labelledby="map-tips-title">
+              <section
+                className="mapdetail__block"
+                aria-labelledby="map-tips-title"
+              >
                 <h4 id="map-tips-title">Tips de ronda</h4>
                 <ul className="mapdetail__list mapdetail__list--tips">
                   {selected.roundTips.map((tip) => (

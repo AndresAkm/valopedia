@@ -6,11 +6,14 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]/g, '')
 }
 
-const modules = import.meta.glob('../assets/agents/*.{png,jpg,jpeg,webp,avif}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>
+const modules = import.meta.glob(
+  '../assets/agents/*.{png,jpg,jpeg,webp,avif}',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+) as Record<string, string>
 
 const agentImages: Record<string, string> = {}
 

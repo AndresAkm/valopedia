@@ -31,8 +31,14 @@ export function getArrowGeometry(
   return {
     head: [
       { x: bx, y: by },
-      { x: bx - len * Math.cos(angle - spread), y: by - len * Math.sin(angle - spread) },
-      { x: bx - len * Math.cos(angle + spread), y: by - len * Math.sin(angle + spread) },
+      {
+        x: bx - len * Math.cos(angle - spread),
+        y: by - len * Math.sin(angle - spread),
+      },
+      {
+        x: bx - len * Math.cos(angle + spread),
+        y: by - len * Math.sin(angle + spread),
+      },
     ],
     shaftEnd: { x: bx - ux * trim, y: by - uy * trim },
   }

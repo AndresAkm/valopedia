@@ -18,7 +18,11 @@ export default function TacticalInsights({
   onSelectTier,
 }: Props) {
   return (
-    <section className="metasec" id="meta-insights" aria-labelledby="meta-insights-title">
+    <section
+      className="metasec"
+      id="meta-insights"
+      aria-labelledby="meta-insights-title"
+    >
       <div className="metasec__head" data-reveal>
         <div className="metasec__heading">
           <span className="metasec__index">SEC. 03</span>
@@ -65,9 +69,17 @@ export default function TacticalInsights({
                   <p className="tier__caption">{list.caption}</p>
                   <ol className="tier__list">
                     {list.agents.map((agent, index) => (
-                      <li className="tier__row" key={agent.name} data-role={agent.role}>
+                      <li
+                        className="tier__row"
+                        key={agent.name}
+                        data-role={agent.role}
+                      >
                         <span className="tier__rank">{index + 1}</span>
-                        <AgentAvatar name={agent.name} role={agent.role} size="xs" />
+                        <AgentAvatar
+                          name={agent.name}
+                          role={agent.role}
+                          size="xs"
+                        />
                         <span className="tier__name">{agent.name}</span>
                         <RoleTag role={agent.role} />
                       </li>
@@ -113,7 +125,9 @@ export default function TacticalInsights({
                             />
                           ))}
                         </div>
-                        <span className="synergy__names">{group.agents.join(' / ')}</span>
+                        <span className="synergy__names">
+                          {group.agents.join(' / ')}
+                        </span>
                       </div>
                     </Fragment>
                   ))}
@@ -130,7 +144,9 @@ export default function TacticalInsights({
             <span className="insight__index">4.3</span>
             <div>
               <h3 className="insight__title">Notas del parche 13.11</h3>
-              <p className="insight__caption">Cuatro puntos para leer la rotación.</p>
+              <p className="insight__caption">
+                Cuatro puntos para leer la rotación.
+              </p>
             </div>
           </header>
 

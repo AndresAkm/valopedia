@@ -26,19 +26,75 @@ export default function MarkerGlyph({ type, color, size = 24 }: Props) {
               <rect width="100" height="100" fill="white" />
               <circle cx="50" cy="46" r="21.5" fill="black" />
               <rect x="48.2" y="10" width="3.6" height="22" fill="black" />
-              <rect x="48.2" y="10" width="3.6" height="22" fill="black" transform="rotate(120 50 46)" />
-              <rect x="48.2" y="10" width="3.6" height="22" fill="black" transform="rotate(240 50 46)" />
+              <rect
+                x="48.2"
+                y="10"
+                width="3.6"
+                height="22"
+                fill="black"
+                transform="rotate(120 50 46)"
+              />
+              <rect
+                x="48.2"
+                y="10"
+                width="3.6"
+                height="22"
+                fill="black"
+                transform="rotate(240 50 46)"
+              />
               <g transform="translate(26, 26)">
-                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
-                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+                <rect
+                  x="-2.2"
+                  y="-4.5"
+                  width="4.4"
+                  height="4.5"
+                  rx="0.8"
+                  fill="black"
+                />
+                <rect
+                  x="-5.5"
+                  y="0"
+                  width="11"
+                  height="3.2"
+                  rx="1"
+                  fill="black"
+                />
               </g>
               <g transform="translate(74, 26)">
-                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
-                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+                <rect
+                  x="-2.2"
+                  y="-4.5"
+                  width="4.4"
+                  height="4.5"
+                  rx="0.8"
+                  fill="black"
+                />
+                <rect
+                  x="-5.5"
+                  y="0"
+                  width="11"
+                  height="3.2"
+                  rx="1"
+                  fill="black"
+                />
               </g>
               <g transform="translate(50, 74)">
-                <rect x="-2.2" y="-4.5" width="4.4" height="4.5" rx="0.8" fill="black" />
-                <rect x="-5.5" y="0" width="11" height="3.2" rx="1" fill="black" />
+                <rect
+                  x="-2.2"
+                  y="-4.5"
+                  width="4.4"
+                  height="4.5"
+                  rx="0.8"
+                  fill="black"
+                />
+                <rect
+                  x="-5.5"
+                  y="0"
+                  width="11"
+                  height="3.2"
+                  rx="1"
+                  fill="black"
+                />
               </g>
             </mask>
           </defs>
@@ -62,7 +118,12 @@ export default function MarkerGlyph({ type, color, size = 24 }: Props) {
               <path d="M0 -21 L21 15 L-21 15 Z" />
             </clipPath>
           </defs>
-          <path d="M0 -21 L21 15 L-21 15 Z" fill={color} stroke="#0c0e11" strokeWidth={2} />
+          <path
+            d="M0 -21 L21 15 L-21 15 Z"
+            fill={color}
+            stroke="#0c0e11"
+            strokeWidth={2}
+          />
           <g clipPath={`url(#${clipId})`}>
             <rect x={-4} y={-7} width={8} height={14} rx={2} fill="#ffffff" />
             <circle cy={11} r={4} fill="#ffffff" />
@@ -101,17 +162,65 @@ export default function MarkerGlyph({ type, color, size = 24 }: Props) {
       {type === 'mark' && (
         <>
           <circle r={18} fill="none" stroke={color} strokeWidth={5} />
-          <line x1={0} y1={0} x2={0} y2={-11} stroke={color} strokeWidth={4.5} strokeLinecap="round" />
-          <line x1={0} y1={0} x2={9} y2={0} stroke={color} strokeWidth={4.5} strokeLinecap="round" />
+          <line
+            x1={0}
+            y1={0}
+            x2={0}
+            y2={-11}
+            stroke={color}
+            strokeWidth={4.5}
+            strokeLinecap="round"
+          />
+          <line
+            x1={0}
+            y1={0}
+            x2={9}
+            y2={0}
+            stroke={color}
+            strokeWidth={4.5}
+            strokeLinecap="round"
+          />
         </>
       )}
 
       {type === 'dead' && (
         <>
-          <line x1={-13} y1={-13} x2={13} y2={13} stroke="#0c0e11" strokeWidth={10} strokeLinecap="round" />
-          <line x1={13} y1={-13} x2={-13} y2={13} stroke="#0c0e11" strokeWidth={10} strokeLinecap="round" />
-          <line x1={-13} y1={-13} x2={13} y2={13} stroke={color} strokeWidth={5.5} strokeLinecap="round" />
-          <line x1={13} y1={-13} x2={-13} y2={13} stroke={color} strokeWidth={5.5} strokeLinecap="round" />
+          <line
+            x1={-13}
+            y1={-13}
+            x2={13}
+            y2={13}
+            stroke="#0c0e11"
+            strokeWidth={10}
+            strokeLinecap="round"
+          />
+          <line
+            x1={13}
+            y1={-13}
+            x2={-13}
+            y2={13}
+            stroke="#0c0e11"
+            strokeWidth={10}
+            strokeLinecap="round"
+          />
+          <line
+            x1={-13}
+            y1={-13}
+            x2={13}
+            y2={13}
+            stroke={color}
+            strokeWidth={5.5}
+            strokeLinecap="round"
+          />
+          <line
+            x1={13}
+            y1={-13}
+            x2={-13}
+            y2={13}
+            stroke={color}
+            strokeWidth={5.5}
+            strokeLinecap="round"
+          />
         </>
       )}
 

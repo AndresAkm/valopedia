@@ -13,14 +13,16 @@ export default function RanksSection() {
   const lower = ranks.filter((rank) => rank.name !== 'Radiante')
   const summit = ranks.find((rank) => rank.name === 'Radiante')
 
-  const active = rankRegions.find((entry) => entry.id === region) ?? rankRegions[0]
+  const active =
+    rankRegions.find((entry) => entry.id === region) ?? rankRegions[0]
   const maxPct = Math.max(...rankOrder.map((name) => active.values[name] ?? 0))
   const mostCommon = rankOrder.reduce(
     (best, name) =>
       (active.values[name] ?? 0) > (active.values[best] ?? 0) ? name : best,
     rankOrder[0],
   )
-  const immortalOrAbove = (active.values['Inmortal'] ?? 0) + (active.values['Radiante'] ?? 0)
+  const immortalOrAbove =
+    (active.values['Inmortal'] ?? 0) + (active.values['Radiante'] ?? 0)
 
   return (
     <section className="band" id="rangos">
@@ -38,14 +40,26 @@ export default function RanksSection() {
             className="rank"
             key={rank.name}
             data-reveal
-            style={{ '--reveal-delay': `${Math.min(index, 8) * 30}ms` } as CSSProperties}
+            style={
+              {
+                '--reveal-delay': `${Math.min(index, 8) * 30}ms`,
+              } as CSSProperties
+            }
           >
-            <img className="rank__emblem" src={rankIcons[rank.name]} alt="" loading="lazy" />
+            <img
+              className="rank__emblem"
+              src={rankIcons[rank.name]}
+              alt=""
+              loading="lazy"
+            />
             <div className="rank__main">
               <h3>{rank.name}</h3>
               <p>{rank.note}</p>
             </div>
-            <span className="rank__pips" aria-label={`${rank.subtiers} divisiones`}>
+            <span
+              className="rank__pips"
+              aria-label={`${rank.subtiers} divisiones`}
+            >
               {Array.from({ length: rank.subtiers }).map((_, pip) => (
                 <span className="rank__pip" key={pip} />
               ))}
@@ -56,7 +70,11 @@ export default function RanksSection() {
 
       {summit && (
         <div className="rank-summit" data-reveal>
-          <img className="rank-summit__emblem" src={rankIcons[summit.name]} alt="" />
+          <img
+            className="rank-summit__emblem"
+            src={rankIcons[summit.name]}
+            alt=""
+          />
           <div className="rank-summit__main">
             <span className="rank-summit__tag">La cima</span>
             <h3>{summit.name}</h3>
@@ -70,13 +88,17 @@ export default function RanksSection() {
         <div className="rank-stats__head">
           <h3 className="rank-stats__title">Distribución de jugadores</h3>
           <p className="rank-stats__note">
-            Porcentaje de la población clasificatoria (V26 · Acto 6, datos no oficiales).
+            Porcentaje de la población clasificatoria (V26 · Acto 6, datos no
+            oficiales).
           </p>
         </div>
 
         <div className="rank-stats__summary">
           <span>
-            Rank más común <strong>{mostCommon} · {fmt(active.values[mostCommon])}%</strong>
+            Rank más común{' '}
+            <strong>
+              {mostCommon} · {fmt(active.values[mostCommon])}%
+            </strong>
           </span>
           <span>
             Inmortal o superior <strong>{fmt(immortalOrAbove)}%</strong>
@@ -103,10 +125,18 @@ export default function RanksSection() {
             const width = Math.max((pct / maxPct) * 100, 0.7)
             return (
               <li className="rank-stats__row" key={name}>
-                <img className="rank-stats__emblem" src={rankIcons[name]} alt="" loading="lazy" />
+                <img
+                  className="rank-stats__emblem"
+                  src={rankIcons[name]}
+                  alt=""
+                  loading="lazy"
+                />
                 <span className="rank-stats__name">{name}</span>
                 <span className="rank-stats__bar">
-                  <span className="rank-stats__fill" style={{ width: `${width}%` }} />
+                  <span
+                    className="rank-stats__fill"
+                    style={{ width: `${width}%` }}
+                  />
                 </span>
                 <span className="rank-stats__value">{fmt(pct)}%</span>
               </li>

@@ -1,5 +1,10 @@
 import { useCallback, useReducer } from 'react'
-import type { BoardContent, BoardStroke, BoardToken, Vec2 } from '../types/board'
+import type {
+  BoardContent,
+  BoardStroke,
+  BoardToken,
+  Vec2,
+} from '../types/board'
 import { invertBoardContent } from '../lib/boardOrientation'
 import {
   cloneStep,
@@ -17,7 +22,9 @@ function same(a: BoardContent, b: BoardContent) {
 }
 
 function trim(past: BoardContent[]) {
-  return past.length > HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT) : past
+  return past.length > HISTORY_LIMIT
+    ? past.slice(past.length - HISTORY_LIMIT)
+    : past
 }
 
 function clampIndex(value: number, length: number) {
@@ -64,7 +71,11 @@ function mapActiveTokens(
   const step = prev.steps[index]
   return {
     ...prev,
-    steps: replaceStep(prev.steps, index, stepFromTokens(step, fn(tokensOf(step)))),
+    steps: replaceStep(
+      prev.steps,
+      index,
+      stepFromTokens(step, fn(tokensOf(step))),
+    ),
   }
 }
 
@@ -76,7 +87,10 @@ function mapActiveDrawings(
   const step = prev.steps[index]
   return {
     ...prev,
-    steps: replaceStep(prev.steps, index, { ...step, drawings: fn(step.drawings) }),
+    steps: replaceStep(prev.steps, index, {
+      ...step,
+      drawings: fn(step.drawings),
+    }),
   }
 }
 
@@ -144,7 +158,12 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'reset':
-      return { present: createEmptyContent(), past: [], future: [], gesture: null }
+      return {
+        present: createEmptyContent(),
+        past: [],
+        future: [],
+        gesture: null,
+      }
     case 'load':
       return {
         present: action.content,
@@ -174,7 +193,9 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     dispatch({
       type: 'commit',
       update: (prev) =>
-        mapActiveTokens(prev, (tokens) => tokens.filter((token) => token.id !== id)),
+        mapActiveTokens(prev, (tokens) =>
+          tokens.filter((token) => token.id !== id),
+        ),
     })
   }, [])
 
@@ -198,7 +219,9 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
       type: 'live',
       update: (prev) =>
         mapActiveTokens(prev, (tokens) =>
-          tokens.map((token) => (token.id === id ? patchToken(token, { pos }) : token)),
+          tokens.map((token) =>
+            token.id === id ? patchToken(token, { pos }) : token,
+          ),
         ),
     })
   }, [])
@@ -287,7 +310,9 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
       type: 'commit',
       update: (prev) => ({
         ...prev,
-        steps: prev.steps.map((step) => (step.id === id ? { ...step, name } : step)),
+        steps: prev.steps.map((step) =>
+          step.id === id ? { ...step, name } : step,
+        ),
       }),
     })
   }, [])
@@ -342,7 +367,10 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     [],
   )
 
-  const active = state.present.steps[clampIndex(state.present.activeStepIndex, state.present.steps.length)]
+  const active =
+    state.present.steps[
+      clampIndex(state.present.activeStepIndex, state.present.steps.length)
+    ]
 
   return {
     tokens: active ? tokensOf(active) : [],

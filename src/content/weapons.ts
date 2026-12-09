@@ -17,11 +17,14 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]/g, '')
 }
 
-const gunModules = import.meta.glob('../assets/guns/*.{png,jpg,jpeg,webp,avif}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>
+const gunModules = import.meta.glob(
+  '../assets/guns/*.{png,jpg,jpeg,webp,avif}',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+) as Record<string, string>
 
 const gunImages: Record<string, string> = {}
 
@@ -38,7 +41,8 @@ const RAW: RawWeapon[] = [
     name: 'Classic',
     category: 'Pistolas',
     price: 0,
-    description: 'La pistola de serie. Gratis cada ronda y fiable en distancias cortas.',
+    description:
+      'La pistola de serie. Gratis cada ronda y fiable en distancias cortas.',
     damage: { head: 78, body: 26, legs: 22 },
     stats: { fireRate: 6.75, penetration: 1, magazine: 12 },
   },
@@ -65,7 +69,8 @@ const RAW: RawWeapon[] = [
     name: 'Ghost',
     category: 'Pistolas',
     price: 500,
-    description: 'Silenciada y precisa. Ideal para rondas económicas y sigilosas.',
+    description:
+      'Silenciada y precisa. Ideal para rondas económicas y sigilosas.',
     damage: { head: 105, body: 30, legs: 25 },
     stats: { fireRate: 6.75, penetration: 2, magazine: 15 },
   },
@@ -74,7 +79,8 @@ const RAW: RawWeapon[] = [
     name: 'Bandit',
     category: 'Pistolas',
     price: 600,
-    description: 'Pistola semiautomática de precisión. Mortal a la cabeza a corta y media distancia.',
+    description:
+      'Pistola semiautomática de precisión. Mortal a la cabeza a corta y media distancia.',
     damage: { head: 152, body: 39, legs: 33 },
     stats: { fireRate: 5.1, penetration: 2, magazine: 8 },
   },
@@ -83,7 +89,8 @@ const RAW: RawWeapon[] = [
     name: 'Sheriff',
     category: 'Pistolas',
     price: 800,
-    description: 'Un disparo que castiga la puntería. Mata de un tiro a la cabeza.',
+    description:
+      'Un disparo que castiga la puntería. Mata de un tiro a la cabeza.',
     damage: { head: 160, body: 55, legs: 46 },
     stats: { fireRate: 4, penetration: 3, magazine: 6 },
   },
@@ -146,7 +153,8 @@ const RAW: RawWeapon[] = [
     name: 'Phantom',
     category: 'Rifles',
     price: 2900,
-    description: 'Silenciado y estable. Perfecto para ráfagas y control de humo.',
+    description:
+      'Silenciado y estable. Perfecto para ráfagas y control de humo.',
     damage: { head: 156, body: 39, legs: 33 },
     stats: { fireRate: 11, penetration: 2, magazine: 30 },
   },
@@ -164,7 +172,8 @@ const RAW: RawWeapon[] = [
     name: 'Warden',
     category: 'Rifles',
     price: 2900,
-    description: 'Rifle automático con mira 2x. Domina los ángulos largos sin recurrir al francotirador.',
+    description:
+      'Rifle automático con mira 2x. Domina los ángulos largos sin recurrir al francotirador.',
     damage: { head: 200, body: 50, legs: 42 },
     stats: { fireRate: 7, penetration: 3, magazine: 18 },
   },

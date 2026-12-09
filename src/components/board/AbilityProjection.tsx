@@ -206,10 +206,7 @@ export default function AbilityProjection({
       </g>
     )
   } else if (config.shape === 'wall') {
-    const length = Math.max(
-      meter(config.lengthMeters ?? 9),
-      minDim * 0.025,
-    )
+    const length = Math.max(meter(config.lengthMeters ?? 9), minDim * 0.025)
     const thickness = Math.max(
       meter(config.widthMeters ?? 0.9) *
         clamp(token.widthMultiplier ?? 1, 0.2, 6),
@@ -255,7 +252,9 @@ export default function AbilityProjection({
           strokeDasharray={`${length * 0.03} ${length * 0.02}`}
           pointerEvents="none"
         />
-        {handle(-length / 2, 0, '⇔', (event) => onStartWallEnd(event, token, -1))}
+        {handle(-length / 2, 0, '⇔', (event) =>
+          onStartWallEnd(event, token, -1),
+        )}
         {handle(length / 2, 0, '⇔', (event) => onStartWallEnd(event, token, 1))}
         {handle(0, -thickness / 2 - handleR * 2.8, '⇕', (event) =>
           onStartWallWidth(event, token),
@@ -266,10 +265,7 @@ export default function AbilityProjection({
       </g>
     )
   } else if (config.shape === 'cone') {
-    const length = Math.max(
-      meter(config.lengthMeters ?? 12),
-      minDim * 0.03,
-    )
+    const length = Math.max(meter(config.lengthMeters ?? 12), minDim * 0.03)
     const angle = config.angleDeg ?? 56
     body = (
       <g transform={`rotate(${rotation})`}>
@@ -286,7 +282,11 @@ export default function AbilityProjection({
     )
     hit = (
       <g transform={`rotate(${rotation})`}>
-        <path d={sectorPath(length, angle)} fill="transparent" pointerEvents="all" />
+        <path
+          d={sectorPath(length, angle)}
+          fill="transparent"
+          pointerEvents="all"
+        />
       </g>
     )
     overlay = selected && (

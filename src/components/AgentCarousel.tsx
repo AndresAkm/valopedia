@@ -12,7 +12,10 @@ type Props = {
 const AUTOPLAY_MS = 4000
 
 function initials(name: string) {
-  return name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()
+  return name
+    .replace(/[^A-Za-z]/g, '')
+    .slice(0, 2)
+    .toUpperCase()
 }
 
 function useReducedMotion() {
@@ -35,7 +38,9 @@ function useReducedMotion() {
 export default function AgentCarousel({ agents, initialName }: Props) {
   const count = agents.length
   const reduced = useReducedMotion()
-  const initialIndex = initialName ? agents.findIndex((agent) => agent.name === initialName) : -1
+  const initialIndex = initialName
+    ? agents.findIndex((agent) => agent.name === initialName)
+    : -1
   const [position, setPosition] = useState(() =>
     count > 1 ? (initialIndex >= 0 ? initialIndex + 1 : 1) : 0,
   )
@@ -76,7 +81,11 @@ export default function AgentCarousel({ agents, initialName }: Props) {
   }, [instant])
 
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget || event.propertyName !== 'transform') return
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== 'transform'
+    )
+      return
     const current = positionRef.current
     if (current === 0) {
       setInstant(true)
@@ -102,7 +111,9 @@ export default function AgentCarousel({ agents, initialName }: Props) {
           className="carousel__track"
           style={{
             transform: `translateX(-${position * 100}%)`,
-            transition: instant ? 'none' : 'transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1)',
+            transition: instant
+              ? 'none'
+              : 'transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1)',
           }}
           onTransitionEnd={handleTransitionEnd}
         >
@@ -116,9 +127,16 @@ export default function AgentCarousel({ agents, initialName }: Props) {
               >
                 <div className="agent-portrait">
                   {image ? (
-                    <img src={image} alt={`Retrato de ${agent.name}`} loading="lazy" />
+                    <img
+                      src={image}
+                      alt={`Retrato de ${agent.name}`}
+                      loading="lazy"
+                    />
                   ) : (
-                    <span className="agent-portrait__fallback" aria-hidden="true">
+                    <span
+                      className="agent-portrait__fallback"
+                      aria-hidden="true"
+                    >
                       {initials(agent.name)}
                     </span>
                   )}
@@ -127,7 +145,9 @@ export default function AgentCarousel({ agents, initialName }: Props) {
                   <p className="carousel__role">{agent.role}</p>
                   <h3 className="carousel__name">{agent.name}</h3>
                   <p className="carousel__origin">{agent.origin}</p>
-                  <blockquote className="carousel__quote">“{agent.quote}”</blockquote>
+                  <blockquote className="carousel__quote">
+                    “{agent.quote}”
+                  </blockquote>
                   <p className="carousel__sig">{agent.signature}</p>
                   <p className="carousel__lore">{agent.lore}</p>
                   <AgentAbilities agent={agent} />
