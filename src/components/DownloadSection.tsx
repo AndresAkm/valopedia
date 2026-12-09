@@ -28,7 +28,7 @@ export default function DownloadSection() {
           <a className="btn btn--primary download__btn" href={APK_PATH} download>
             Descargar APK <span aria-hidden="true">↓</span>
           </a>
-          <p className="download__meta">Versión 1.0.0 · ~52 MB · Android</p>
+          <p className="download__meta">Versión 1.0.1 · ~55 MB · Android</p>
 
           <ol className="download__steps">
             <li>Abre el APK descargado.</li>
