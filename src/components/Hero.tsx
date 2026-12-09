@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { agents } from '../content/agents'
 import type { Role } from '../types/valorant'
 import { valorantLogo } from '../content/images'
-import HeroOrbit from './HeroOrbit'
+
+const HeroOrbit = lazy(() => import('./HeroOrbit'))
 
 const roles: Role[] = ['Duelista', 'Controlador', 'Iniciador', 'Centinela']
 
@@ -80,12 +81,14 @@ export default function Hero({ onOpenAgent }: Props) {
         </div>
 
         <div className="orbit__stage">
-          <HeroOrbit
-            agents={roleAgents}
-            selectedName={featured?.name ?? ''}
-            onSelect={setSelected}
-            onActivate={onOpenAgent}
-          />
+          <Suspense fallback={<div className="orbit__canvas" aria-hidden="true" />}>
+            <HeroOrbit
+              agents={roleAgents}
+              selectedName={featured?.name ?? ''}
+              onSelect={setSelected}
+              onActivate={onOpenAgent}
+            />
+          </Suspense>
           <span className="orbit__hint">Arrastra para girar · clic para abrir</span>
         </div>
 

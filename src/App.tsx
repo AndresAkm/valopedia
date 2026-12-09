@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import Nav from './components/Nav'
 import Hero from './components/Hero'
 import AboutSection from './components/AboutSection'
@@ -10,9 +10,18 @@ import ArsenalSection from './components/ArsenalSection'
 import RanksSection from './components/RanksSection'
 import DownloadSection from './components/DownloadSection'
 import Footer from './components/Footer'
-import BoardPage from './components/BoardPage'
-import MetaPage from './components/MetaPage'
 import { useReveal } from './hooks/useReveal'
+
+const BoardPage = lazy(() => import('./components/BoardPage'))
+const MetaPage = lazy(() => import('./components/MetaPage'))
+
+function RouteFallback() {
+  return (
+    <div className="route-loading" role="status" aria-live="polite">
+      Cargando…
+    </div>
+  )
+}
 
 export type AgentRequest = { name: string; id: number }
 
@@ -43,11 +52,19 @@ export default function App() {
   }
 
   if (route === 'tablero') {
-    return <BoardPage />
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <BoardPage />
+      </Suspense>
+    )
   }
 
   if (route === 'meta') {
-    return <MetaPage />
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <MetaPage />
+      </Suspense>
+    )
   }
 
   return (
