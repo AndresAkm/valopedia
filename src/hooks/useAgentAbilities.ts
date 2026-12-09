@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getAgentAbilities, type AgentAbility } from '../lib/valorantApi'
+import { prefetchIcon } from '../lib/iconCache'
 
 export type AbilitiesStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -20,6 +21,9 @@ export function useAgentAbilities(name: string | null) {
         if (!alive) return
         setAbilities(list)
         setStatus('ready')
+        for (const ability of list) {
+          if (ability.icon) prefetchIcon(ability.icon)
+        }
       })
       .catch(() => {
         if (!alive) return

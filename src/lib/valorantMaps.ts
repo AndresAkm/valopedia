@@ -1,3 +1,5 @@
+import { fetchJsonCached } from './apiCache'
+
 export interface MapScale {
   xMultiplier: number
   yMultiplier: number
@@ -6,6 +8,8 @@ export interface MapScale {
 }
 
 const MAPS_URL = 'https://valorant-api.com/v1/maps?language=es-MX'
+
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24
 
 export const DEFAULT_MAP_SCALE: MapScale = {
   xMultiplier: 0.000074,
@@ -58,12 +62,8 @@ function fetchMapScales(): Promise<Record<string, MapScale>> {
   if (cache) return Promise.resolve(cache)
   if (pending) return pending
 
-  pending = fetch(MAPS_URL)
-    .then((response) => {
-      if (!response.ok) throw new Error(`API error ${response.status}`)
-      return response.json()
-    })
-    .then((payload: { data?: RawMap[] }) => {
+  pending = fetchJsonCached<{ data?: RawMap[] }>(MAPS_URL, CACHE_TTL_MS)
+    .then((payload) => {
       const map: Record<string, MapScale> = {}
       for (const item of payload.data ?? []) {
         if (!item.displayName) continue

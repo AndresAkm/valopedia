@@ -25,6 +25,7 @@ import {
   getAbilityShapeConfig,
 } from '../content/abilityShapes'
 import { createId } from '../lib/id'
+import { prefetchIcon } from '../lib/iconCache'
 import type { AgentAbility } from '../lib/valorantApi'
 import { useBoardHistory } from '../hooks/useBoardHistory'
 import { loadBoard, saveBoard } from '../lib/boardStorage'
@@ -299,6 +300,7 @@ export default function BoardPage() {
       const ability = target.ability
       const config = getAbilityShapeConfig(agentName, ability.slot, ability.name)
       const icon = ability.icon ?? undefined
+      if (icon) prefetchIcon(icon)
       addToken({
         id: createId('a'),
         kind: 'ability',

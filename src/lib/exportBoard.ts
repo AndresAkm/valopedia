@@ -20,6 +20,7 @@ import {
 } from '../content/abilityShapes'
 import { getMapScale, type MapScale } from './valorantMaps'
 import { getArrowGeometry } from './arrowGeometry'
+import { fetchIconBlob } from './iconCache'
 
 type Size = { x: number; y: number }
 
@@ -35,11 +36,7 @@ function decodeImage(src: string) {
 }
 
 async function loadRemoteImage(src: string) {
-  const response = await fetch(src, { mode: 'cors', cache: 'reload' })
-  if (!response.ok) {
-    throw new Error(`No se pudo cargar la imagen (${response.status})`)
-  }
-  const blob = await response.blob()
+  const blob = await fetchIconBlob(src)
   const objectUrl = URL.createObjectURL(blob)
   try {
     return await decodeImage(objectUrl)

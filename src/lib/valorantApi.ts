@@ -1,3 +1,5 @@
+import { fetchJsonCached } from './apiCache'
+
 export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
 
 export interface AgentAbility {
@@ -18,6 +20,8 @@ const SLOT_MAP: Record<string, AbilitySlot> = {
 }
 
 const SLOT_ORDER: AbilitySlot[] = ['C', 'Q', 'E', 'X']
+
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24
 
 function slugify(value: string) {
   return value
@@ -46,12 +50,8 @@ export function fetchAgentAbilities(): Promise<Record<string, AgentAbility[]>> {
   if (cache) return Promise.resolve(cache)
   if (pending) return pending
 
-  pending = fetch(API_URL)
-    .then((response) => {
-      if (!response.ok) throw new Error(`API error ${response.status}`)
-      return response.json()
-    })
-    .then((payload: { data?: RawAgent[] }) => {
+  pending = fetchJsonCached<{ data?: RawAgent[] }>(API_URL, CACHE_TTL_MS)
+    .then((payload) => {
       const map: Record<string, AgentAbility[]> = {}
       for (const agent of payload.data ?? []) {
         const key = agent.displayName ? slugify(agent.displayName) : ''
