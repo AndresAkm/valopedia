@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type {
   BoardSide,
   BoardStroke,
@@ -104,7 +110,13 @@ function distanceToSegment(
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
 
-function strokeHit(stroke: BoardStroke, mx: number, my: number, size: Point, tol: number) {
+function strokeHit(
+  stroke: BoardStroke,
+  mx: number,
+  my: number,
+  size: Point,
+  tol: number,
+) {
   const pts = stroke.points
   if (pts.length === 1) {
     return Math.hypot(mx - pts[0].x * size.x, my - pts[0].y * size.y) <= tol
@@ -204,8 +216,9 @@ export default function BoardCanvas({
     tokens.find((token) => token.id === selectedId && token.kind === 'agent') ??
     null
   const selectedAbility =
-    tokens.find((token) => token.id === selectedId && token.kind === 'ability') ??
-    null
+    tokens.find(
+      (token) => token.id === selectedId && token.kind === 'ability',
+    ) ?? null
   const { abilities, status } = useAgentAbilities(selectedAgent?.label ?? null)
   const mapScale = useMapScale(mapName)
 
@@ -272,6 +285,7 @@ export default function BoardCanvas({
   useLayoutEffect(() => {
     stepIndexRef.current = activeStepIndex
     snapToTokens(tokens)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapName])
 
   useLayoutEffect(() => {
@@ -283,23 +297,27 @@ export default function BoardCanvas({
     } else {
       snapToTokens(tokens)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStepIndex, tokens])
 
   useEffect(() => {
     return () => cancelTransitionAnimation()
   }, [])
 
-  const clientToUser = useCallback((clientX: number, clientY: number): Point => {
-    const svg = svgRef.current
-    if (!svg) return { x: 0, y: 0 }
-    const pt = svg.createSVGPoint()
-    pt.x = clientX
-    pt.y = clientY
-    const ctm = svg.getScreenCTM()
-    if (!ctm) return { x: 0, y: 0 }
-    const mapped = pt.matrixTransform(ctm.inverse())
-    return { x: mapped.x, y: mapped.y }
-  }, [])
+  const clientToUser = useCallback(
+    (clientX: number, clientY: number): Point => {
+      const svg = svgRef.current
+      if (!svg) return { x: 0, y: 0 }
+      const pt = svg.createSVGPoint()
+      pt.x = clientX
+      pt.y = clientY
+      const ctm = svg.getScreenCTM()
+      if (!ctm) return { x: 0, y: 0 }
+      const mapped = pt.matrixTransform(ctm.inverse())
+      return { x: mapped.x, y: mapped.y }
+    },
+    [],
+  )
 
   const clientToMap = useCallback(
     (clientX: number, clientY: number): Point => {
@@ -319,7 +337,10 @@ export default function BoardCanvas({
         const zoom = clamp(prev.zoom * factor, MIN_ZOOM, MAX_ZOOM)
         const px = (cursor.x - prev.pan.x) / prev.zoom
         const py = (cursor.y - prev.pan.y) / prev.zoom
-        return { zoom, pan: { x: cursor.x - zoom * px, y: cursor.y - zoom * py } }
+        return {
+          zoom,
+          pan: { x: cursor.x - zoom * px, y: cursor.y - zoom * py },
+        }
       })
     },
     [clientToUser],
@@ -424,7 +445,10 @@ export default function BoardCanvas({
     }
   }
 
-  function startScale(event: React.PointerEvent<SVGElement>, token: BoardToken) {
+  function startScale(
+    event: React.PointerEvent<SVGElement>,
+    token: BoardToken,
+  ) {
     beginProjectionHandle(event, token)
     const center = tokenCenter(token)
     const map = clientToMap(event.clientX, event.clientY)
@@ -557,10 +581,7 @@ export default function BoardCanvas({
 
     if (drag.mode === 'rotate') {
       const map = clientToMap(event.clientX, event.clientY)
-      const angle = Math.atan2(
-        map.y - drag.center.y,
-        map.x - drag.center.x,
-      )
+      const angle = Math.atan2(map.y - drag.center.y, map.x - drag.center.x)
       const delta = ((angle - drag.startAngle) * 180) / Math.PI
       onUpdateToken(drag.id, { rotationDeg: drag.startRotation + delta })
       return
@@ -568,10 +589,7 @@ export default function BoardCanvas({
 
     if (drag.mode === 'scale') {
       const map = clientToMap(event.clientX, event.clientY)
-      const distance = Math.hypot(
-        map.x - drag.center.x,
-        map.y - drag.center.y,
-      )
+      const distance = Math.hypot(map.x - drag.center.x, map.y - drag.center.y)
       onUpdateToken(drag.id, {
         scaleMultiplier: clamp(
           drag.startScale * (distance / drag.startDistance),
@@ -739,6 +757,50 @@ export default function BoardCanvas({
     setView({ zoom: 1, pan: { x: 0, y: 0 } })
   }
 
+  function handleCanvasKeyDown(event: React.KeyboardEvent<SVGSVGElement>) {
+    const step = 40
+    switch (event.key) {
+      case 'ArrowLeft':
+        setView((prev) => ({
+          ...prev,
+          pan: { ...prev.pan, x: prev.pan.x - step },
+        }))
+        break
+      case 'ArrowRight':
+        setView((prev) => ({
+          ...prev,
+          pan: { ...prev.pan, x: prev.pan.x + step },
+        }))
+        break
+      case 'ArrowUp':
+        setView((prev) => ({
+          ...prev,
+          pan: { ...prev.pan, y: prev.pan.y - step },
+        }))
+        break
+      case 'ArrowDown':
+        setView((prev) => ({
+          ...prev,
+          pan: { ...prev.pan, y: prev.pan.y + step },
+        }))
+        break
+      case '+':
+      case '=':
+        zoomByButton(1.2)
+        break
+      case '-':
+      case '_':
+        zoomByButton(0.8)
+        break
+      case '0':
+        resetView()
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
+
   const baseRadius = size ? Math.min(size.x, size.y) * TOKEN_SCALE : 0
   const agentRadius = size ? Math.min(size.x, size.y) * AGENT_TOKEN_SCALE : 0
   const markerRadius = size ? Math.min(size.x, size.y) * MARKER_TOKEN_SCALE : 0
@@ -784,7 +846,10 @@ export default function BoardCanvas({
     const sw = stroke.width * Math.min(size.x, size.y)
     const arrow =
       stroke.tool === 'arrow' ? getArrowGeometry(stroke.points, size, sw) : null
-    const linePoints = stroke.points.map((p) => ({ x: p.x * size.x, y: p.y * size.y }))
+    const linePoints = stroke.points.map((p) => ({
+      x: p.x * size.x,
+      y: p.y * size.y,
+    }))
     if (arrow) linePoints[linePoints.length - 1] = arrow.shaftEnd
     const pts = linePoints.map((p) => `${p.x},${p.y}`).join(' ')
     return (
@@ -821,7 +886,9 @@ export default function BoardCanvas({
           viewBox={`0 0 ${size.x} ${size.y}`}
           preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label={`Tablero táctico del mapa ${mapName}`}
+          aria-label={`Tablero táctico del mapa ${mapName}. Usa las flechas para desplazar y + / - para hacer zoom.`}
+          tabIndex={0}
+          onKeyDown={handleCanvasKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={endDrag}
@@ -830,7 +897,9 @@ export default function BoardCanvas({
           onDragOver={(event) => event.preventDefault()}
           onDrop={handleDrop}
         >
-          <g transform={`translate(${view.pan.x} ${view.pan.y}) scale(${view.zoom})`}>
+          <g
+            transform={`translate(${view.pan.x} ${view.pan.y}) scale(${view.zoom})`}
+          >
             <rect x={0} y={0} width={size.x} height={size.y} fill="#0c0e11" />
             <g
               transform={
@@ -885,7 +954,12 @@ export default function BoardCanvas({
                   >
                     {token.kind === 'agent' ? (
                       <>
-                        <circle r={r} fill="#0c0e11" stroke={auraColor ?? token.color} strokeWidth={r * 0.14} />
+                        <circle
+                          r={r}
+                          fill="#0c0e11"
+                          stroke={auraColor ?? token.color}
+                          strokeWidth={r * 0.14}
+                        />
                         {token.image ? (
                           <>
                             <clipPath id={clipId}>
@@ -918,7 +992,10 @@ export default function BoardCanvas({
                       <>
                         <circle r={r} fill="transparent" />
                         {token.markerType ? (
-                          <g transform={`translate(${-r} ${-r})`} pointerEvents="none">
+                          <g
+                            transform={`translate(${-r} ${-r})`}
+                            pointerEvents="none"
+                          >
                             <MarkerGlyph
                               type={token.markerType}
                               color={token.color}
@@ -935,7 +1012,12 @@ export default function BoardCanvas({
                       </>
                     ) : (
                       <>
-                        <circle r={r} fill="#0c0e11" stroke={token.color} strokeWidth={r * 0.14} />
+                        <circle
+                          r={r}
+                          fill="#0c0e11"
+                          stroke={token.color}
+                          strokeWidth={r * 0.14}
+                        />
                         <text
                           textAnchor="middle"
                           dominantBaseline="central"
@@ -967,10 +1049,18 @@ export default function BoardCanvas({
       )}
 
       <div className="board__controls">
-        <button type="button" onClick={() => zoomByButton(1.25)} aria-label="Acercar">
+        <button
+          type="button"
+          onClick={() => zoomByButton(1.25)}
+          aria-label="Acercar"
+        >
           +
         </button>
-        <button type="button" onClick={() => zoomByButton(0.8)} aria-label="Alejar">
+        <button
+          type="button"
+          onClick={() => zoomByButton(0.8)}
+          aria-label="Alejar"
+        >
           −
         </button>
         <button type="button" onClick={resetView} aria-label="Ajustar mapa">
@@ -1055,7 +1145,9 @@ export default function BoardCanvas({
             })}
           </div>
           <div className="board__dockslots">
-            {status === 'loading' && <span className="board__dockstate">Cargando…</span>}
+            {status === 'loading' && (
+              <span className="board__dockstate">Cargando…</span>
+            )}
             {status === 'error' && (
               <button
                 type="button"

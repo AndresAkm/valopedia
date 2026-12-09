@@ -10,7 +10,10 @@ import ArsenalSection from './components/ArsenalSection'
 import RanksSection from './components/RanksSection'
 import DownloadSection from './components/DownloadSection'
 import Footer from './components/Footer'
+import ErrorBoundary from './components/ErrorBoundary'
+import SkipLink from './components/SkipLink'
 import { useReveal } from './hooks/useReveal'
+import { useDocumentMeta } from './hooks/useDocumentMeta'
 
 const BoardPage = lazy(() => import('./components/BoardPage'))
 const MetaPage = lazy(() => import('./components/MetaPage'))
@@ -35,6 +38,8 @@ export default function App() {
   const [route, setRoute] = useState(readRoute)
   const [agentRequest, setAgentRequest] = useState<AgentRequest | null>(null)
 
+  useDocumentMeta(route)
+
   useEffect(() => {
     function onHashChange() {
       setRoute(readRoute())
@@ -45,6 +50,19 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+    let timer = 0
+    function focusMain() {
+      const target = document.querySelector<HTMLElement>('[data-route-focus]')
+      if (target) {
+        target.focus({ preventScroll: true })
+        return true
+      }
+      return false
+    }
+    if (!focusMain()) {
+      timer = window.setTimeout(focusMain, 250)
+    }
+    return () => window.clearTimeout(timer)
   }, [route])
 
   function openAgent(name: string) {
@@ -54,7 +72,9 @@ export default function App() {
   if (route === 'tablero') {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <BoardPage />
+        <ErrorBoundary title="El tablero falló">
+          <BoardPage />
+        </ErrorBoundary>
       </Suspense>
     )
   }
@@ -62,15 +82,18 @@ export default function App() {
   if (route === 'meta') {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <MetaPage />
+        <ErrorBoundary title="La sección Meta falló">
+          <MetaPage />
+        </ErrorBoundary>
       </Suspense>
     )
   }
 
   return (
     <div className="page">
+      <SkipLink targetId="main">Saltar al contenido</SkipLink>
       <Nav />
-      <main>
+      <main id="main" data-route-focus tabIndex={-1}>
         <Hero onOpenAgent={openAgent} />
         <AboutSection />
         <AgentsSection agentRequest={agentRequest} />

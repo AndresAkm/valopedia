@@ -19,6 +19,7 @@ import {
 } from '../content/meta'
 import type { FocusFilter, RankFilter, TierId } from '../types/meta'
 import MapPool from './meta/MapPool'
+import SkipLink from './SkipLink'
 import MetaStrategyPromo from './meta/MetaStrategyPromo'
 import AgentPulse from './meta/AgentPulse'
 import TacticalInsights from './meta/TacticalInsights'
@@ -27,8 +28,10 @@ export default function MetaPage() {
   const [rank, setRank] = useState<RankFilter>('todos')
   const [focus, setFocus] = useState<FocusFilter>('resumen')
 
-  const rankLabel = rankFilters.find((item) => item.id === rank)?.label ?? 'Todos'
-  const focusLabel = focusFilters.find((item) => item.id === focus)?.label ?? 'Resumen'
+  const rankLabel =
+    rankFilters.find((item) => item.id === rank)?.label ?? 'Todos'
+  const focusLabel =
+    focusFilters.find((item) => item.id === focus)?.label ?? 'Resumen'
 
   const focusTier: TierId | null =
     focus === 'soloq' ? 'soloq' : focus === 'coordinado' ? 'coordinated' : null
@@ -52,6 +55,7 @@ export default function MetaPage() {
 
   return (
     <div className="metapage" data-focus={focus} data-rank={rank}>
+      <SkipLink targetId="main">Saltar al contenido</SkipLink>
       <header className="metabar">
         <a className="metabar__brand" href="#top">
           <img src={valorantLogo} alt="Valorant" />
@@ -69,7 +73,7 @@ export default function MetaPage() {
         </nav>
       </header>
 
-      <main className="meta">
+      <main className="meta" id="main" data-route-focus tabIndex={-1}>
         <section className="metahero" aria-labelledby="meta-title">
           <div className="metahero__top">
             <p className="metahero__eyebrow">
@@ -136,7 +140,9 @@ export default function MetaPage() {
                     className={`metahl metahl--${item.id}`}
                     key={item.id}
                     data-reveal
-                    style={{ '--reveal-delay': `${index * 60}ms` } as CSSProperties}
+                    style={
+                      { '--reveal-delay': `${index * 60}ms` } as CSSProperties
+                    }
                   >
                     {image && (
                       <div className="metahl__media" aria-hidden="true">
@@ -162,7 +168,11 @@ export default function MetaPage() {
             </div>
           </div>
 
-          <aside className="metalens" data-reveal aria-label="Filtros y contexto">
+          <aside
+            className="metalens"
+            data-reveal
+            aria-label="Filtros y contexto"
+          >
             <div className="metalens__head">
               <span className="metalens__eyebrow">Lente de análisis</span>
               <h2 className="metalens__title">Ajusta la lectura</h2>
@@ -170,7 +180,11 @@ export default function MetaPage() {
 
             <div className="metalens__group">
               <span className="metalens__label">Rango</span>
-              <div className="metalens__seg" role="group" aria-label="Filtrar por rango">
+              <div
+                className="metalens__seg"
+                role="group"
+                aria-label="Filtrar por rango"
+              >
                 {rankFilters.map((item) => (
                   <button
                     key={item.id}
@@ -187,7 +201,11 @@ export default function MetaPage() {
 
             <div className="metalens__group">
               <span className="metalens__label">Enfoque</span>
-              <div className="metalens__seg" role="group" aria-label="Filtrar por enfoque">
+              <div
+                className="metalens__seg"
+                role="group"
+                aria-label="Filtrar por enfoque"
+              >
                 {focusFilters.map((item) => (
                   <button
                     key={item.id}
