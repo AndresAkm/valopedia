@@ -4,6 +4,8 @@ import type {
   BoardToken,
   MarkerType,
 } from '../types/board'
+import { activeStep, normalizeContent, tokensOf } from './boardSequence'
+import { interpolateTokens } from '../components/board/stepTransition'
 import {
   ABILITY_ICON_SCALE,
   ABILITY_NODE_SCALE,
@@ -542,6 +544,80 @@ function drawMarkerGlyph(
     return
   }
 
+  if (type === 'dead') {
+    ctx.save()
+    ctx.lineCap = 'round'
+    const len = 13 * k
+    ctx.strokeStyle = '#0c0e11'
+    ctx.lineWidth = 10 * k
+    ctx.beginPath()
+    ctx.moveTo(x - len, y - len)
+    ctx.lineTo(x + len, y + len)
+    ctx.moveTo(x + len, y - len)
+    ctx.lineTo(x - len, y + len)
+    ctx.stroke()
+    ctx.strokeStyle = color
+    ctx.lineWidth = 5.5 * k
+    ctx.beginPath()
+    ctx.moveTo(x - len, y - len)
+    ctx.lineTo(x + len, y + len)
+    ctx.moveTo(x + len, y - len)
+    ctx.lineTo(x - len, y + len)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
+  if (type === 'anchor') {
+    ctx.save()
+    ctx.strokeStyle = color
+    ctx.lineWidth = 4.5 * k
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.arc(x, y - 15 * k, 4 * k, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x, y - 11 * k)
+    ctx.lineTo(x, y + 16 * k)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x - 9 * k, y - 7 * k)
+    ctx.lineTo(x + 9 * k, y - 7 * k)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x - 13 * k, y + 5 * k)
+    ctx.bezierCurveTo(
+      x - 13 * k,
+      y + 14 * k,
+      x - 7 * k,
+      y + 18 * k,
+      x,
+      y + 18 * k,
+    )
+    ctx.bezierCurveTo(
+      x + 7 * k,
+      y + 18 * k,
+      x + 13 * k,
+      y + 14 * k,
+      x + 13 * k,
+      y + 5 * k,
+    )
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x - 17 * k, y + 8 * k)
+    ctx.lineTo(x - 13 * k, y + 5 * k)
+    ctx.lineTo(x - 10 * k, y + 9 * k)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x + 17 * k, y + 8 * k)
+    ctx.lineTo(x + 13 * k, y + 5 * k)
+    ctx.lineTo(x + 10 * k, y + 9 * k)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
   ctx.lineWidth = 5 * k
   ctx.strokeStyle = color
   ctx.beginPath()
@@ -565,15 +641,27 @@ type RenderArgs = {
   content: BoardContent
 }
 
-export async function renderBoardPng({
+type FrameArgs = {
+  imageUrl: string
+  mapName: string
+  tokens: BoardToken[]
+  strokes: BoardStroke[]
+  rotated: boolean
+  maxDim: number
+}
+
+async function renderFrame({
   imageUrl,
   mapName,
-  content,
-}: RenderArgs) {
+  tokens,
+  strokes,
+  rotated,
+  maxDim,
+}: FrameArgs): Promise<HTMLCanvasElement> {
   const map = await loadImage(imageUrl)
   const mapScale = await getMapScale(mapName)
   const size: Size = { x: map.naturalWidth, y: map.naturalHeight }
-  const scale = Math.min(1, 2600 / Math.max(size.x, size.y))
+  const scale = Math.min(1, maxDim / Math.max(size.x, size.y))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(size.x * scale))
   canvas.height = Math.max(1, Math.round(size.y * scale))
@@ -585,7 +673,7 @@ export async function renderBoardPng({
   ctx.fillStyle = '#0c0e11'
   ctx.fillRect(0, 0, size.x, size.y)
   ctx.save()
-  if (content.rotated) {
+  if (rotated) {
     ctx.translate(size.x, size.y)
     ctx.rotate(Math.PI)
   }
@@ -593,12 +681,30 @@ export async function renderBoardPng({
   ctx.restore()
 
   const min = Math.min(size.x, size.y)
-  for (const stroke of content.strokes) drawStroke(ctx, stroke, size, min)
+  for (const stroke of strokes) drawStroke(ctx, stroke, size, min)
 
   const base = min * TOKEN_SCALE
-  for (const token of content.tokens) {
+  for (const token of tokens) {
     await drawToken(ctx, token, size, base, mapScale)
   }
+
+  return canvas
+}
+
+export async function renderBoardPng({
+  imageUrl,
+  mapName,
+  content,
+}: RenderArgs) {
+  const step = activeStep(content)
+  const canvas = await renderFrame({
+    imageUrl,
+    mapName,
+    tokens: tokensOf(step),
+    strokes: step.drawings,
+    rotated: content.rotated,
+    maxDim: 2600,
+  })
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -622,6 +728,225 @@ export function buildBoardJson(mapName: string, content: BoardContent) {
   )
 }
 
+export function buildStepJson(
+  mapName: string,
+  tokens: BoardToken[],
+  strokes: BoardStroke[],
+  rotated: boolean,
+) {
+  return JSON.stringify(
+    {
+      app: 'valopedia',
+      version: 1,
+      map: mapName,
+      exportedAt: new Date().toISOString(),
+      content: { tokens, strokes, rotated },
+    },
+    null,
+    2,
+  )
+}
+
+export type VideoProgress = {
+  phase: 'preparing' | 'recording'
+  stepIndex: number
+  stepCount: number
+}
+
+export type SequenceVideoOptions = {
+  imageUrl: string
+  mapName: string
+  content: BoardContent
+  fps?: number
+  maxDim?: number
+  pauseMs?: number
+  transitionMs?: number
+  onProgress?: (info: VideoProgress) => void
+  shouldCancel?: () => boolean
+}
+
+const VIDEO_FPS = 30
+const VIDEO_MAX_DIM = 1280
+const VIDEO_PAUSE_MS = 1300
+const VIDEO_TRANSITION_MS = 850
+const VIDEO_BITRATE = 5_000_000
+
+function pickVideoMimeType(): string {
+  const candidates = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'video/mp4',
+  ]
+  for (const candidate of candidates) {
+    if (MediaRecorder.isTypeSupported(candidate)) return candidate
+  }
+  return ''
+}
+
+export async function renderSequenceVideo(
+  options: SequenceVideoOptions,
+): Promise<{ blob: Blob; extension: string } | null> {
+  const {
+    imageUrl,
+    mapName,
+    content,
+    fps = VIDEO_FPS,
+    maxDim = VIDEO_MAX_DIM,
+    pauseMs = VIDEO_PAUSE_MS,
+    transitionMs = VIDEO_TRANSITION_MS,
+    onProgress,
+    shouldCancel,
+  } = options
+
+  if (typeof MediaRecorder === 'undefined') {
+    throw new Error('La grabación de video no está soportada en este navegador')
+  }
+  const mimeType = pickVideoMimeType()
+  if (!mimeType) {
+    throw new Error('La grabación de video no está soportada en este navegador')
+  }
+
+  const steps = content.steps
+  const stepCount = steps.length
+  if (stepCount === 0) throw new Error('Sin pasos para exportar')
+
+  onProgress?.({ phase: 'preparing', stepIndex: 0, stepCount })
+
+  const stepCanvases: HTMLCanvasElement[] = []
+  for (const step of steps) {
+    if (shouldCancel?.()) return null
+    stepCanvases.push(
+      await renderFrame({
+        imageUrl,
+        mapName,
+        tokens: tokensOf(step),
+        strokes: step.drawings,
+        rotated: content.rotated,
+        maxDim,
+      }),
+    )
+  }
+
+  type Frame = {
+    canvas: HTMLCanvasElement
+    durationMs: number
+    stepIndex: number
+  }
+  const frames: Frame[] = []
+  for (let i = 0; i < stepCount; i++) {
+    frames.push({ canvas: stepCanvases[i], durationMs: pauseMs, stepIndex: i })
+    if (i < stepCount - 1) {
+      const fromTokens = tokensOf(steps[i])
+      const toTokens = tokensOf(steps[i + 1])
+      const frameCount = Math.max(2, Math.round(transitionMs / (1000 / fps)))
+      const perFrame = transitionMs / frameCount
+      const targetDrawings = steps[i + 1].drawings
+      for (let j = 1; j <= frameCount; j++) {
+        if (shouldCancel?.()) return null
+        const t = j / frameCount
+        const tokens = interpolateTokens(fromTokens, toTokens, t)
+        const canvas = await renderFrame({
+          imageUrl,
+          mapName,
+          tokens,
+          strokes: targetDrawings,
+          rotated: content.rotated,
+          maxDim,
+        })
+        frames.push({ canvas, durationMs: perFrame, stepIndex: i + 1 })
+      }
+    }
+  }
+
+  if (shouldCancel?.()) return null
+
+  const width = frames[0].canvas.width
+  const height = frames[0].canvas.height
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas no disponible')
+  const canvasCtx: CanvasRenderingContext2D = ctx
+
+  const stream = canvas.captureStream(fps)
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: VIDEO_BITRATE,
+  })
+  const chunks: Blob[] = []
+
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) chunks.push(event.data)
+  }
+
+  const stopped = new Promise<void>((resolve) => {
+    recorder.onstop = () => resolve()
+  })
+
+  const totalMs = frames.reduce((sum, frame) => sum + frame.durationMs, 0)
+  const cumulative: number[] = []
+  let acc = 0
+  for (const frame of frames) {
+    acc += frame.durationMs
+    cumulative.push(acc)
+  }
+
+  function frameIndexAt(elapsed: number) {
+    for (let i = 0; i < cumulative.length; i++) {
+      if (elapsed < cumulative[i]) return i
+    }
+    return frames.length - 1
+  }
+
+  let currentIndex = -1
+
+  canvasCtx.drawImage(frames[0].canvas, 0, 0)
+  recorder.start(250)
+
+  await new Promise<void>((resolve) => {
+    const startTime = performance.now()
+
+    function tick(now: number) {
+      if (shouldCancel?.()) {
+        recorder.stop()
+        resolve()
+        return
+      }
+      const elapsed = now - startTime
+      const index = frameIndexAt(elapsed)
+      if (index !== currentIndex) {
+        currentIndex = index
+        const frame = frames[Math.min(index, frames.length - 1)]
+        canvasCtx.drawImage(frame.canvas, 0, 0)
+        onProgress?.({
+          phase: 'recording',
+          stepIndex: frame.stepIndex,
+          stepCount,
+        })
+      }
+      if (elapsed >= totalMs) {
+        recorder.stop()
+        resolve()
+        return
+      }
+      requestAnimationFrame(tick)
+    }
+
+    requestAnimationFrame(tick)
+  })
+
+  await stopped
+  stream.getTracks().forEach((track) => track.stop())
+
+  if (shouldCancel?.()) return null
+
+  const extension = mimeType.includes('mp4') ? 'mp4' : 'webm'
+  const blob = new Blob(chunks, { type: mimeType.split(';')[0] })
+  return { blob, extension }
+}
+
 export function parseBoardJson(
   text: string,
 ): { mapName: string | null; content: BoardContent } | null {
@@ -632,16 +957,15 @@ export function parseBoardJson(
     const raw = record.content ?? parsed
     if (!raw || typeof raw !== 'object') return null
     const content = raw as Record<string, unknown>
-    if (!Array.isArray(content.tokens) || !Array.isArray(content.strokes)) {
+    const hasSteps = Array.isArray(content.steps)
+    const hasLegacy =
+      Array.isArray(content.tokens) && Array.isArray(content.strokes)
+    if (!hasSteps && !hasLegacy) {
       return null
     }
     return {
       mapName: typeof record.map === 'string' ? record.map : null,
-      content: {
-        tokens: content.tokens as BoardToken[],
-        strokes: content.strokes as BoardStroke[],
-        rotated: content.rotated === true,
-      },
+      content: normalizeContent(content),
     }
   } catch {
     return null

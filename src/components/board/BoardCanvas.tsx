@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   BoardSide,
   BoardStroke,
@@ -27,6 +27,11 @@ import type { Agent } from '../../types/valorant'
 import { isRepeatableMarker, type MarkerPreset } from '../../content/markers'
 import AbilityProjection from './AbilityProjection'
 import MarkerGlyph from './MarkerGlyph'
+import {
+  easeInOutCubic,
+  interpolateTokens,
+  type AnimatedToken,
+} from './stepTransition'
 
 type Point = { x: number; y: number }
 type View = { zoom: number; pan: Point }
@@ -147,6 +152,9 @@ type Props = {
   onDeleteToken: (id: string) => void
   onChangeSide: (id: string, side: BoardSide) => void
   onChangeShape: (id: string, shape: TacticalShapeType) => void
+  activeStepIndex: number
+  playing: boolean
+  locked?: boolean
 }
 
 export default function BoardCanvas({
@@ -173,6 +181,9 @@ export default function BoardCanvas({
   onDeleteToken,
   onChangeSide,
   onChangeShape,
+  activeStepIndex,
+  playing,
+  locked = false,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState<Point | null>(null)
@@ -181,6 +192,13 @@ export default function BoardCanvas({
   const [draft, setDraft] = useState<BoardStroke | null>(null)
   const draftRef = useRef<BoardStroke | null>(null)
   const dragRef = useRef<Drag | null>(null)
+
+  const [transition, setTransition] = useState<AnimatedToken[] | null>(null)
+  const transitionRafRef = useRef<number | null>(null)
+  const displayRef = useRef<AnimatedToken[]>(tokens)
+  const stepIndexRef = useRef(activeStepIndex)
+  const gesturingRef = useRef(false)
+  const playingRef = useRef(playing)
 
   const selectedAgent =
     tokens.find((token) => token.id === selectedId && token.kind === 'agent') ??
@@ -207,6 +225,69 @@ export default function BoardCanvas({
   useEffect(() => {
     setView({ zoom: 1, pan: { x: 0, y: 0 } })
   }, [imageUrl])
+
+  useEffect(() => {
+    playingRef.current = playing
+  }, [playing])
+
+  function cancelTransitionAnimation() {
+    if (transitionRafRef.current !== null) {
+      cancelAnimationFrame(transitionRafRef.current)
+      transitionRafRef.current = null
+    }
+  }
+
+  function snapToTokens(target: BoardToken[]) {
+    cancelTransitionAnimation()
+    displayRef.current = target
+    setTransition(null)
+  }
+
+  function startTransition(from: AnimatedToken[], to: BoardToken[]) {
+    cancelTransitionAnimation()
+    const duration = playingRef.current ? 850 : 320
+    const startTime = performance.now()
+
+    const initial = interpolateTokens(from, to, 0)
+    displayRef.current = initial
+    setTransition(initial)
+
+    const frame = (now: number) => {
+      const raw = Math.min(1, (now - startTime) / duration)
+      const eased = easeInOutCubic(raw)
+      const next = interpolateTokens(from, to, eased)
+      displayRef.current = next
+      setTransition(next)
+      if (raw < 1) {
+        transitionRafRef.current = requestAnimationFrame(frame)
+      } else {
+        displayRef.current = to
+        setTransition(null)
+        transitionRafRef.current = null
+      }
+    }
+    transitionRafRef.current = requestAnimationFrame(frame)
+  }
+
+  useLayoutEffect(() => {
+    stepIndexRef.current = activeStepIndex
+    snapToTokens(tokens)
+  }, [mapName])
+
+  useLayoutEffect(() => {
+    const stepChanged = stepIndexRef.current !== activeStepIndex
+    stepIndexRef.current = activeStepIndex
+
+    if (stepChanged && !gesturingRef.current) {
+      startTransition(displayRef.current, tokens)
+    } else {
+      snapToTokens(tokens)
+    }
+  }, [activeStepIndex, tokens])
+
+  useEffect(() => {
+    return () => cancelTransitionAnimation()
+  }, [])
 
   const clientToUser = useCallback((clientX: number, clientY: number): Point => {
     const svg = svgRef.current
@@ -286,6 +367,8 @@ export default function BoardCanvas({
     const svg = svgRef.current
     if (!svg) return
     svg.setPointerCapture(event.pointerId)
+    gesturingRef.current = true
+    cancelTransitionAnimation()
     onSelectToken(token.id)
     onBeginGesture()
     const map = clientToMap(event.clientX, event.clientY)
@@ -318,6 +401,8 @@ export default function BoardCanvas({
     event.stopPropagation()
     event.preventDefault()
     svg.setPointerCapture(event.pointerId)
+    gesturingRef.current = true
+    cancelTransitionAnimation()
     onSelectToken(token.id)
     onBeginGesture()
   }
@@ -582,13 +667,16 @@ export default function BoardCanvas({
       }
     }
 
+    const wasGesturing = gesturingRef.current
     dragRef.current = null
+    gesturingRef.current = false
     setPanning(false)
     try {
       svgRef.current?.releasePointerCapture(event.pointerId)
     } catch {
       /* ignore */
     }
+    if (wasGesturing) snapToTokens(tokens)
   }
 
   function handleDrop(event: React.DragEvent<SVGSVGElement>) {
@@ -655,26 +743,39 @@ export default function BoardCanvas({
   const agentRadius = size ? Math.min(size.x, size.y) * AGENT_TOKEN_SCALE : 0
   const markerRadius = size ? Math.min(size.x, size.y) * MARKER_TOKEN_SCALE : 0
 
-  function renderAbilityProjection(token: BoardToken) {
+  function renderAbilityProjection(token: AnimatedToken) {
     if (!size) return null
     const selected = token.id === selectedId
     const interactive = tool === 'select' && !placing
+    const opacity = token.opacity ?? 1
+    const scale = token.scale ?? 1
+    const cx = (token.xPercent ?? token.pos.x) * size.x
+    const cy = (token.yPercent ?? token.pos.y) * size.y
     return (
-      <AbilityProjection
+      <g
         key={token.id}
-        token={token}
-        size={size}
-        selected={selected}
-        interactive={interactive}
-        config={getAbilityShapeForToken(token)}
-        mapScale={mapScale}
-        onPointerDown={startTokenDrag}
-        onDelete={onDeleteToken}
-        onStartRotate={startRotate}
-        onStartScale={startScale}
-        onStartWallEnd={startWallEnd}
-        onStartWallWidth={startWallWidth}
-      />
+        opacity={opacity}
+        transform={
+          scale !== 1
+            ? `translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`
+            : undefined
+        }
+      >
+        <AbilityProjection
+          token={token}
+          size={size}
+          selected={selected}
+          interactive={interactive}
+          config={getAbilityShapeForToken(token)}
+          mapScale={mapScale}
+          onPointerDown={startTokenDrag}
+          onDelete={onDeleteToken}
+          onStartRotate={startRotate}
+          onStartScale={startScale}
+          onStartWallEnd={startWallEnd}
+          onStartWallWidth={startWallWidth}
+        />
+      </g>
     )
   }
 
@@ -706,10 +807,11 @@ export default function BoardCanvas({
     )
   }
 
+  const renderedTokens: AnimatedToken[] = transition ?? tokens
   const dockVisible = selectedAgent !== null
 
   return (
-    <div className="board__stage">
+    <div className="board__stage" data-locked={locked ? 'true' : undefined}>
       {size ? (
         <svg
           ref={svgRef}
@@ -748,11 +850,11 @@ export default function BoardCanvas({
             {strokes.map((stroke) => renderStroke(stroke, false))}
             {draft && renderStroke(draft, true)}
 
-            {tokens
+            {renderedTokens
               .filter((token) => token.kind === 'ability')
               .map((token) => renderAbilityProjection(token))}
 
-            {tokens
+            {renderedTokens
               .filter((token) => token.kind !== 'ability')
               .map((token) => {
                 const r =
@@ -766,6 +868,8 @@ export default function BoardCanvas({
                 const clipId = `board-clip-${token.id}`
                 const selected = token.id === selectedId
                 const interactive = tool === 'select' && !placing
+                const opacity = token.opacity ?? 1
+                const scale = token.scale ?? 1
                 const auraColor =
                   token.kind === 'agent'
                     ? SIDE_HEX[token.side ?? 'ataque']
@@ -774,7 +878,8 @@ export default function BoardCanvas({
                   <g
                     key={token.id}
                     className="board__token"
-                    transform={`translate(${ax} ${ay})`}
+                    transform={`translate(${ax} ${ay}) scale(${scale})`}
+                    opacity={opacity}
                     pointerEvents={interactive ? 'auto' : 'none'}
                     onPointerDown={(event) => startTokenDrag(event, token)}
                   >

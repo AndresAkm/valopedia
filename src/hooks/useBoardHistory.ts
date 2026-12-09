@@ -1,10 +1,16 @@
 import { useCallback, useReducer } from 'react'
 import type { BoardContent, BoardStroke, BoardToken, Vec2 } from '../types/board'
 import { invertBoardContent } from '../lib/boardOrientation'
+import {
+  cloneStep,
+  createEmptyContent,
+  stepFromTokens,
+  tokensOf,
+} from '../lib/boardSequence'
 
 const HISTORY_LIMIT = 80
 
-const EMPTY: BoardContent = { tokens: [], strokes: [], rotated: false }
+const EMPTY: BoardContent = createEmptyContent()
 
 function same(a: BoardContent, b: BoardContent) {
   return JSON.stringify(a) === JSON.stringify(b)
@@ -12,6 +18,21 @@ function same(a: BoardContent, b: BoardContent) {
 
 function trim(past: BoardContent[]) {
   return past.length > HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT) : past
+}
+
+function clampIndex(value: number, length: number) {
+  if (length <= 0) return 0
+  return Math.min(length - 1, Math.max(0, Math.trunc(value) || 0))
+}
+
+function replaceStep(
+  steps: BoardContent['steps'],
+  index: number,
+  step: BoardContent['steps'][number],
+) {
+  const next = steps.slice()
+  next[index] = step
+  return next
 }
 
 function patchToken(token: BoardToken, patch: Partial<BoardToken>): BoardToken {
@@ -35,9 +56,34 @@ function patchToken(token: BoardToken, patch: Partial<BoardToken>): BoardToken {
   return next
 }
 
+function mapActiveTokens(
+  prev: BoardContent,
+  fn: (tokens: BoardToken[]) => BoardToken[],
+): BoardContent {
+  const index = clampIndex(prev.activeStepIndex, prev.steps.length)
+  const step = prev.steps[index]
+  return {
+    ...prev,
+    steps: replaceStep(prev.steps, index, stepFromTokens(step, fn(tokensOf(step)))),
+  }
+}
+
+function mapActiveDrawings(
+  prev: BoardContent,
+  fn: (drawings: BoardStroke[]) => BoardStroke[],
+): BoardContent {
+  const index = clampIndex(prev.activeStepIndex, prev.steps.length)
+  const step = prev.steps[index]
+  return {
+    ...prev,
+    steps: replaceStep(prev.steps, index, { ...step, drawings: fn(step.drawings) }),
+  }
+}
+
 type Action =
   | { type: 'commit'; update: (prev: BoardContent) => BoardContent }
   | { type: 'live'; update: (prev: BoardContent) => BoardContent }
+  | { type: 'navigate'; update: (prev: BoardContent) => BoardContent }
   | { type: 'begin' }
   | { type: 'end' }
   | { type: 'undo' }
@@ -63,6 +109,8 @@ function reducer(state: State, action: Action): State {
       }
     case 'live':
       return { ...state, present: action.update(state.present) }
+    case 'navigate':
+      return { ...state, present: action.update(state.present), gesture: null }
     case 'begin':
       return { ...state, gesture: state.present }
     case 'end':
@@ -96,7 +144,7 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'reset':
-      return { present: EMPTY, past: [], future: [], gesture: null }
+      return { present: createEmptyContent(), past: [], future: [], gesture: null }
     case 'load':
       return {
         present: action.content,
@@ -118,94 +166,170 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
   const addToken = useCallback((token: BoardToken) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({ ...prev, tokens: [...prev.tokens, token] }),
+      update: (prev) => mapActiveTokens(prev, (tokens) => [...tokens, token]),
     })
   }, [])
 
   const removeToken = useCallback((id: string) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({
-        ...prev,
-        tokens: prev.tokens.filter((token) => token.id !== id),
-      }),
+      update: (prev) =>
+        mapActiveTokens(prev, (tokens) => tokens.filter((token) => token.id !== id)),
     })
   }, [])
 
   const removeAgent = useCallback((agentId: string) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({
-        ...prev,
-        tokens: prev.tokens.filter(
-          (token) =>
-            token.id !== agentId &&
-            token.agentId !== agentId &&
-            token.agentInstanceId !== agentId,
+      update: (prev) =>
+        mapActiveTokens(prev, (tokens) =>
+          tokens.filter(
+            (token) =>
+              token.id !== agentId &&
+              token.agentId !== agentId &&
+              token.agentInstanceId !== agentId,
+          ),
         ),
-      }),
     })
   }, [])
 
   const moveToken = useCallback((id: string, pos: Vec2) => {
     dispatch({
       type: 'live',
-      update: (prev) => ({
-        ...prev,
-        tokens: prev.tokens.map((token) =>
-          token.id === id ? patchToken(token, { pos }) : token,
+      update: (prev) =>
+        mapActiveTokens(prev, (tokens) =>
+          tokens.map((token) => (token.id === id ? patchToken(token, { pos }) : token)),
         ),
-      }),
     })
   }, [])
 
   const updateToken = useCallback((id: string, patch: Partial<BoardToken>) => {
     dispatch({
       type: 'live',
-      update: (prev) => ({
-        ...prev,
-        tokens: prev.tokens.map((token) =>
-          token.id === id ? patchToken(token, patch) : token,
+      update: (prev) =>
+        mapActiveTokens(prev, (tokens) =>
+          tokens.map((token) =>
+            token.id === id ? patchToken(token, patch) : token,
+          ),
         ),
-      }),
     })
   }, [])
 
   const commitToken = useCallback((id: string, patch: Partial<BoardToken>) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({
-        ...prev,
-        tokens: prev.tokens.map((token) =>
-          token.id === id ? patchToken(token, patch) : token,
+      update: (prev) =>
+        mapActiveTokens(prev, (tokens) =>
+          tokens.map((token) =>
+            token.id === id ? patchToken(token, patch) : token,
+          ),
         ),
-      }),
     })
   }, [])
 
   const addStroke = useCallback((stroke: BoardStroke) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({ ...prev, strokes: [...prev.strokes, stroke] }),
+      update: (prev) =>
+        mapActiveDrawings(prev, (drawings) => [...drawings, stroke]),
     })
   }, [])
 
   const removeStroke = useCallback((id: string) => {
     dispatch({
       type: 'commit',
-      update: (prev) => ({
-        ...prev,
-        strokes: prev.strokes.filter((stroke) => stroke.id !== id),
-      }),
+      update: (prev) =>
+        mapActiveDrawings(prev, (drawings) =>
+          drawings.filter((stroke) => stroke.id !== id),
+        ),
     })
   }, [])
 
   const clear = useCallback(() => {
-    dispatch({ type: 'commit', update: () => EMPTY })
+    dispatch({ type: 'commit', update: () => createEmptyContent() })
   }, [])
 
   const invert = useCallback(() => {
     dispatch({ type: 'commit', update: invertBoardContent })
+  }, [])
+
+  const addStep = useCallback(() => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => {
+        const index = clampIndex(prev.activeStepIndex, prev.steps.length)
+        const current = prev.steps[index]
+        const step = cloneStep(current, `Paso ${index + 2}`)
+        const steps = prev.steps.slice()
+        steps.splice(index + 1, 0, step)
+        return { ...prev, steps, activeStepIndex: index + 1 }
+      },
+    })
+  }, [])
+
+  const duplicateStep = useCallback((id: string) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => {
+        const index = prev.steps.findIndex((step) => step.id === id)
+        if (index < 0) return prev
+        const source = prev.steps[index]
+        const step = cloneStep(source, `${source.name} (copia)`, source.tag)
+        const steps = prev.steps.slice()
+        steps.splice(index + 1, 0, step)
+        return { ...prev, steps, activeStepIndex: index + 1 }
+      },
+    })
+  }, [])
+
+  const renameStep = useCallback((id: string, name: string) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => ({
+        ...prev,
+        steps: prev.steps.map((step) => (step.id === id ? { ...step, name } : step)),
+      }),
+    })
+  }, [])
+
+  const setStepTag = useCallback((id: string, tag: string | undefined) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => ({
+        ...prev,
+        steps: prev.steps.map((step) =>
+          step.id === id ? { ...step, tag: tag ? tag : undefined } : step,
+        ),
+      }),
+    })
+  }, [])
+
+  const removeStep = useCallback((id: string) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => {
+        if (prev.steps.length <= 1) return prev
+        const index = prev.steps.findIndex((step) => step.id === id)
+        if (index < 0) return prev
+        const steps = prev.steps.filter((step) => step.id !== id)
+        let activeStepIndex = prev.activeStepIndex
+        if (activeStepIndex >= index) {
+          activeStepIndex = Math.max(0, activeStepIndex - 1)
+        }
+        activeStepIndex = Math.min(activeStepIndex, steps.length - 1)
+        return { ...prev, steps, activeStepIndex }
+      },
+    })
+  }, [])
+
+  const setActiveStep = useCallback((index: number) => {
+    dispatch({
+      type: 'navigate',
+      update: (prev) => ({
+        ...prev,
+        activeStepIndex: clampIndex(index, prev.steps.length),
+      }),
+    })
   }, [])
 
   const undo = useCallback(() => dispatch({ type: 'undo' }), [])
@@ -218,10 +342,14 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     [],
   )
 
+  const active = state.present.steps[clampIndex(state.present.activeStepIndex, state.present.steps.length)]
+
   return {
-    tokens: state.present.tokens,
-    strokes: state.present.strokes,
-    rotated: state.present.rotated ?? false,
+    tokens: active ? tokensOf(active) : [],
+    strokes: active ? active.drawings : [],
+    steps: state.present.steps,
+    activeStepIndex: state.present.activeStepIndex,
+    rotated: state.present.rotated,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
     addToken,
@@ -234,6 +362,12 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     removeStroke,
     clear,
     invert,
+    addStep,
+    duplicateStep,
+    renameStep,
+    setStepTag,
+    removeStep,
+    setActiveStep,
     undo,
     redo,
     beginGesture,

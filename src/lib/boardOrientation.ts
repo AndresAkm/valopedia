@@ -1,4 +1,10 @@
-import type { BoardContent, BoardToken, Vec2 } from '../types/board'
+import type {
+  BoardContent,
+  BoardStroke,
+  BoardToken,
+  StrategyStep,
+  Vec2,
+} from '../types/board'
 
 function normalizeAngle(value: number) {
   return ((value % 360) + 360) % 360
@@ -27,14 +33,25 @@ function invertToken(token: BoardToken): BoardToken {
   }
 }
 
+function invertStep(step: StrategyStep): StrategyStep {
+  return {
+    ...step,
+    agents: step.agents.map(invertToken),
+    abilities: step.abilities.map(invertToken),
+    markers: step.markers.map(invertToken),
+    drawings: step.drawings.map(
+      (stroke): BoardStroke => ({
+        ...stroke,
+        points: stroke.points.map(rotate180),
+      }),
+    ),
+  }
+}
+
 export function invertBoardContent(content: BoardContent): BoardContent {
   return {
     ...content,
     rotated: !content.rotated,
-    tokens: content.tokens.map(invertToken),
-    strokes: content.strokes.map((stroke) => ({
-      ...stroke,
-      points: stroke.points.map(rotate180),
-    })),
+    steps: content.steps.map(invertStep),
   }
 }

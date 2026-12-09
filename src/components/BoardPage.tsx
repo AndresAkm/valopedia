@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Agent } from '../types/valorant'
+import type { CSSProperties } from 'react'
+import type { Agent, Role } from '../types/valorant'
 import type { BoardTool, Vec2 } from '../types/board'
 import { agents } from '../content/agents'
 import { getAgentImage } from '../content/agentImages'
@@ -29,12 +30,15 @@ import { useBoardHistory } from '../hooks/useBoardHistory'
 import { loadBoard, saveBoard } from '../lib/boardStorage'
 import {
   buildBoardJson,
+  buildStepJson,
   exportFilename,
   parseBoardJson,
   renderBoardPng,
+  renderSequenceVideo,
 } from '../lib/exportBoard'
 import BoardCanvas, { type PlaceTarget } from './board/BoardCanvas'
 import MarkerGlyph from './board/MarkerGlyph'
+import SequencePanel from './board/SequencePanel'
 
 function EraserGlyph() {
   return (
@@ -63,6 +67,8 @@ const TOOLS: { id: BoardTool; label: string; glyph: string }[] = [
   { id: 'eraser', label: 'Goma', glyph: '' },
 ]
 
+const AGENT_ROLES: Role[] = ['Duelista', 'Controlador', 'Iniciador', 'Centinela']
+
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
@@ -87,6 +93,7 @@ export default function BoardPage() {
   )
   const [selectedMap, setSelectedMap] = useState(available[0]?.name ?? '')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [agentRole, setAgentRole] = useState<Role | 'Todos'>('Todos')
   const [tool, setTool] = useState<BoardTool>('select')
   const [color, setColor] = useState<string>(DRAW_COLORS[0])
   const [width, setWidth] = useState<number>(STROKE_WIDTHS[1])
@@ -95,14 +102,20 @@ export default function BoardPage() {
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const [hydratedMap, setHydratedMap] = useState<string | null>(null)
   const [exportingPng, setExportingPng] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [recordProgress, setRecordProgress] = useState<string | null>(null)
+  const cancelRecordRef = useRef(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [placing, setPlacing] = useState<PlaceTarget | null>(null)
+  const [playing, setPlaying] = useState(false)
   const pageRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const {
     tokens,
     strokes,
+    steps,
+    activeStepIndex,
     rotated,
     canUndo,
     canRedo,
@@ -116,6 +129,12 @@ export default function BoardPage() {
     removeStroke,
     clear,
     invert,
+    addStep,
+    duplicateStep,
+    renameStep,
+    setStepTag,
+    removeStep,
+    setActiveStep,
     undo,
     redo,
     beginGesture,
@@ -135,6 +154,12 @@ export default function BoardPage() {
   }, [])
 
   useEffect(() => {
+    return () => {
+      cancelRecordRef.current = true
+    }
+  }, [])
+
+  useEffect(() => {
     load(loadBoard(selectedMap))
     setHydratedMap(selectedMap)
     setSelectedId(null)
@@ -143,10 +168,10 @@ export default function BoardPage() {
   useEffect(() => {
     if (hydratedMap !== selectedMap) return
     const timer = window.setTimeout(() => {
-      saveBoard(selectedMap, { tokens, strokes, rotated })
+      saveBoard(selectedMap, { steps, activeStepIndex, rotated })
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [tokens, strokes, rotated, selectedMap, hydratedMap])
+  }, [steps, activeStepIndex, rotated, selectedMap, hydratedMap])
 
   useEffect(() => {
     if (selectedId && !tokens.some((token) => token.id === selectedId)) {
@@ -179,6 +204,19 @@ export default function BoardPage() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  useEffect(() => {
+    if (steps.length >= 2) return
+    setPlaying(false)
+  }, [steps.length])
+
+  useEffect(() => {
+    if (!playing || steps.length < 2) return
+    const timer = window.setTimeout(() => {
+      setActiveStep((activeStepIndex + 1) % steps.length)
+    }, 1300)
+    return () => window.clearTimeout(timer)
+  }, [playing, activeStepIndex, steps.length, setActiveStep])
+
   const agentCounts: Record<string, number> = {}
   let agentTotal = 0
   let spikeCount = 0
@@ -191,12 +229,21 @@ export default function BoardPage() {
     }
   }
 
+  const visibleAgents =
+    agentRole === 'Todos'
+      ? agents
+      : agents.filter((agent) => agent.role === agentRole)
+
   function deleteSelected() {
     if (!selectedId) return
     const token = tokens.find((item) => item.id === selectedId)
     if (token?.kind === 'agent') removeAgent(selectedId)
     else removeToken(selectedId)
     setSelectedId(null)
+  }
+
+  function applySide(targetRotated: boolean) {
+    if (rotated !== targetRotated) invert()
   }
 
   function pickAbility(agentId: string, ability: AgentAbility) {
@@ -381,7 +428,7 @@ export default function BoardPage() {
   function changeMap(name: string) {
     setMapPickerOpen(false)
     if (name === selectedMap) return
-    saveBoard(selectedMap, { tokens, strokes, rotated })
+    saveBoard(selectedMap, { steps, activeStepIndex, rotated })
     setSelectedMap(name)
     setPlacing(null)
   }
@@ -420,7 +467,7 @@ export default function BoardPage() {
       const blob = await renderBoardPng({
         imageUrl: activeImage,
         mapName: activeMap.name,
-        content: { tokens, strokes, rotated },
+        content: { steps, activeStepIndex, rotated },
       })
       download(blob, exportFilename(activeMap.name, 'png'))
     } catch {
@@ -432,10 +479,52 @@ export default function BoardPage() {
 
   function exportJson() {
     const blob = new Blob(
-      [buildBoardJson(activeMap.name, { tokens, strokes, rotated })],
+      [buildStepJson(activeMap.name, tokens, strokes, rotated)],
       { type: 'application/json' },
     )
     download(blob, exportFilename(activeMap.name, 'json'))
+  }
+
+  function exportSequenceJson() {
+    const blob = new Blob(
+      [buildBoardJson(activeMap.name, { steps, activeStepIndex, rotated })],
+      { type: 'application/json' },
+    )
+    download(blob, exportFilename(activeMap.name, 'secuencia.json'))
+  }
+
+  async function exportVideo() {
+    if (recording) return
+    cancelRecordRef.current = false
+    setRecording(true)
+    setRecordProgress('Preparando…')
+    try {
+      const result = await renderSequenceVideo({
+        imageUrl: activeImage,
+        mapName: activeMap.name,
+        content: { steps, activeStepIndex, rotated },
+        onProgress: (info) => {
+          setRecordProgress(
+            info.phase === 'preparing'
+              ? 'Preparando…'
+              : `Grabando paso ${info.stepIndex + 1}/${info.stepCount}…`,
+          )
+        },
+        shouldCancel: () => cancelRecordRef.current,
+      })
+      if (result) {
+        download(result.blob, exportFilename(activeMap.name, result.extension))
+      }
+    } catch {
+      setNotice('No se pudo exportar el video')
+    } finally {
+      setRecording(false)
+      setRecordProgress(null)
+    }
+  }
+
+  function cancelRecording() {
+    cancelRecordRef.current = true
   }
 
   function importJson() {
@@ -539,14 +628,36 @@ export default function BoardPage() {
           >
             ↷
           </button>
-          <button
-            type="button"
-            className="boardpage__btn"
-            onClick={invert}
-            title="Rotar el mapa 180° para cambiar la perspectiva"
+          <div
+            className="boardpage__sides"
+            role="group"
+            aria-label="Lado del mapa"
           >
-            Invertir
-          </button>
+            <button
+              type="button"
+              className={
+                rotated ? 'boardpage__side' : 'boardpage__side is-active'
+              }
+              onClick={() => applySide(false)}
+              disabled={recording}
+              aria-pressed={!rotated}
+              title="Ver el mapa desde el lado atacante"
+            >
+              Atacando
+            </button>
+            <button
+              type="button"
+              className={
+                rotated ? 'boardpage__side is-active' : 'boardpage__side'
+              }
+              onClick={() => applySide(true)}
+              disabled={recording}
+              aria-pressed={rotated}
+              title="Ver el mapa desde el lado defensor"
+            >
+              Defendiendo
+            </button>
+          </div>
           <button
             type="button"
             className="boardpage__btn boardpage__btn--danger"
@@ -566,6 +677,7 @@ export default function BoardPage() {
             type="button"
             className="boardpage__btn"
             onClick={importJson}
+            disabled={recording}
             title="Importar estrategia desde JSON"
           >
             Importar
@@ -575,7 +687,7 @@ export default function BoardPage() {
             className="boardpage__btn"
             onClick={exportPng}
             disabled={empty || exportingPng}
-            title="Exportar imagen PNG"
+            title="Exportar imagen PNG del paso actual"
           >
             {exportingPng ? 'Exportando…' : 'PNG'}
           </button>
@@ -584,15 +696,29 @@ export default function BoardPage() {
             className="boardpage__btn"
             onClick={exportJson}
             disabled={empty}
-            title="Exportar datos JSON"
+            title="Exportar datos JSON del paso actual"
           >
             JSON
           </button>
+          {recording && (
+            <>
+              <span className="boardpage__recording" role="status">
+                {recordProgress}
+              </span>
+              <button
+                type="button"
+                className="boardpage__btn boardpage__btn--danger"
+                onClick={cancelRecording}
+              >
+                Cancelar
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="boardpage__btn"
             onClick={clearBoard}
-            disabled={empty}
+            disabled={empty || recording}
           >
             Limpiar
           </button>
@@ -711,8 +837,42 @@ export default function BoardPage() {
                 {agentTotal}/{MAX_AGENTS_TOTAL}
               </span>
             </h2>
+            <div
+              className="board__rolefilters"
+              role="group"
+              aria-label="Filtrar agentes por rol"
+            >
+              <button
+                type="button"
+                className={
+                  agentRole === 'Todos'
+                    ? 'board__rolefilter is-active'
+                    : 'board__rolefilter'
+                }
+                onClick={() => setAgentRole('Todos')}
+                aria-pressed={agentRole === 'Todos'}
+              >
+                Todos
+              </button>
+              {AGENT_ROLES.map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  className={
+                    agentRole === role
+                      ? 'board__rolefilter is-active'
+                      : 'board__rolefilter'
+                  }
+                  onClick={() => setAgentRole(role)}
+                  aria-pressed={agentRole === role}
+                  style={{ '--role-color': ROLE_HEX[role] } as CSSProperties}
+                >
+                  {role}
+                </button>
+              ))}
+            </div>
             <div className="board__agents">
-              {agents.map((agent) => {
+              {visibleAgents.map((agent) => {
                 const image = getAgentImage(agent.name)
                 const count = agentCounts[agent.name] ?? 0
                 const maxed =
@@ -798,12 +958,32 @@ export default function BoardPage() {
           onChangeShape={(id, shape) =>
             commitToken(id, { abilityShape: shape })
           }
+          activeStepIndex={activeStepIndex}
+          playing={playing}
+          locked={recording}
         />
 
         <aside
           className="board__palette board__palette--right"
-          aria-label="Agregar marcadores"
+          aria-label="Secuencia y marcadores"
         >
+          <SequencePanel
+            steps={steps}
+            activeStepIndex={activeStepIndex}
+            playing={playing}
+            disabled={recording}
+            onTogglePlay={() => setPlaying((value) => !value)}
+            onSelectStep={setActiveStep}
+            onAddStep={addStep}
+            onRenameStep={renameStep}
+            onSetStepTag={setStepTag}
+            onDuplicateStep={duplicateStep}
+            onRemoveStep={removeStep}
+            onExportSequence={exportSequenceJson}
+            onExportVideo={exportVideo}
+            exportingVideo={recording}
+          />
+
           <div className="board__palettegroup">
             <h2 className="board__palettetitle">Marcadores</h2>
             <div className="board__markers">

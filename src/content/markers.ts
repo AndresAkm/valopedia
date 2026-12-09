@@ -7,7 +7,14 @@ export interface MarkerPreset {
   color: string
 }
 
-const REPEATABLE_MARKERS = new Set<MarkerType>(['watching', 'caution', 'support', 'mark'])
+const REPEATABLE_MARKERS = new Set<MarkerType>([
+  'watching',
+  'caution',
+  'support',
+  'mark',
+  'dead',
+  'anchor',
+])
 
 export function isRepeatableMarker(type: MarkerType): boolean {
   return REPEATABLE_MARKERS.has(type)
@@ -43,5 +50,17 @@ export const MARKER_PRESETS: MarkerPreset[] = [
     label: 'A mi señal',
     description: 'Coordina una entrada o avance hacia el lugar',
     color: '#ffc94d',
+  },
+  {
+    type: 'dead',
+    label: 'Muerto',
+    description: 'Marca a un personaje eliminado',
+    color: '#ff4b3e',
+  },
+  {
+    type: 'anchor',
+    label: 'Ancla',
+    description: 'Punto de anclaje o referencia fija',
+    color: '#4dd0e1',
   },
 ]

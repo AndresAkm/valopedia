@@ -105,6 +105,32 @@ export default function MarkerGlyph({ type, color, size = 24 }: Props) {
           <line x1={0} y1={0} x2={9} y2={0} stroke={color} strokeWidth={4.5} strokeLinecap="round" />
         </>
       )}
+
+      {type === 'dead' && (
+        <>
+          <line x1={-13} y1={-13} x2={13} y2={13} stroke="#0c0e11" strokeWidth={10} strokeLinecap="round" />
+          <line x1={13} y1={-13} x2={-13} y2={13} stroke="#0c0e11" strokeWidth={10} strokeLinecap="round" />
+          <line x1={-13} y1={-13} x2={13} y2={13} stroke={color} strokeWidth={5.5} strokeLinecap="round" />
+          <line x1={13} y1={-13} x2={-13} y2={13} stroke={color} strokeWidth={5.5} strokeLinecap="round" />
+        </>
+      )}
+
+      {type === 'anchor' && (
+        <g
+          fill="none"
+          stroke={color}
+          strokeWidth={4.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx={0} cy={-15} r={4} />
+          <line x1={0} y1={-11} x2={0} y2={16} />
+          <line x1={-9} y1={-7} x2={9} y2={-7} />
+          <path d="M -13 5 C -13 14 -7 18 0 18 C 7 18 13 14 13 5" />
+          <path d="M -17 8 L -13 5 L -10 9" />
+          <path d="M 17 8 L 13 5 L 10 9" />
+        </g>
+      )}
     </svg>
   )
 }

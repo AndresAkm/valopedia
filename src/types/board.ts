@@ -12,7 +12,14 @@ export type TacticalShapeType = 'smoke' | 'wall' | 'zone' | 'cone' | 'marker'
 
 export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
 
-export type MarkerType = 'spike' | 'caution' | 'watching' | 'support' | 'mark'
+export type MarkerType =
+  | 'spike'
+  | 'caution'
+  | 'watching'
+  | 'support'
+  | 'mark'
+  | 'dead'
+  | 'anchor'
 
 export interface TokenShape {
   type: TokenShapeType
@@ -56,10 +63,20 @@ export interface BoardStroke {
   points: Vec2[]
 }
 
+export interface StrategyStep {
+  id: string
+  name: string
+  tag?: string
+  agents: BoardToken[]
+  abilities: BoardToken[]
+  markers: BoardToken[]
+  drawings: BoardStroke[]
+}
+
 export interface BoardContent {
-  tokens: BoardToken[]
-  strokes: BoardStroke[]
-  rotated?: boolean
+  steps: StrategyStep[]
+  activeStepIndex: number
+  rotated: boolean
 }
 
 export interface Board extends BoardContent {
