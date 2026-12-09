@@ -25,16 +25,39 @@ type Size = { x: number; y: number }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
 
+function decodeImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new window.Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('No se pudo cargar una imagen'))
+    img.src = src
+  })
+}
+
+async function loadRemoteImage(src: string) {
+  const response = await fetch(src, { mode: 'cors', cache: 'reload' })
+  if (!response.ok) {
+    throw new Error(`No se pudo cargar la imagen (${response.status})`)
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    return await decodeImage(objectUrl)
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
 function loadImage(src: string) {
   let pending = imageCache.get(src)
   if (!pending) {
-    pending = new Promise((resolve, reject) => {
-      const img = new window.Image()
-      img.crossOrigin = 'anonymous'
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('No se pudo cargar una imagen'))
-      img.src = src
-    })
+    const remote = /^https?:\/\//i.test(src)
+    pending = (remote ? loadRemoteImage(src) : decodeImage(src)).catch(
+      (error) => {
+        imageCache.delete(src)
+        throw error
+      },
+    )
     imageCache.set(src, pending)
   }
   return pending
