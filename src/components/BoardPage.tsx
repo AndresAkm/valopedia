@@ -1022,7 +1022,7 @@ export default function BoardPage() {
                     <MarkerGlyph
                       type={preset.type}
                       color={preset.color}
-                      size={22}
+                      size={30}
                     />
                     <span className="board__markername">{preset.label}</span>
                     {preset.type === 'spike' && (

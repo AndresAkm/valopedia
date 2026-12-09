@@ -3021,7 +3021,7 @@ main {
 .boardpage__main {
   flex: 1;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 210px;
+  grid-template-columns: clamp(248px, 21vw, 320px) minmax(0, 1fr) clamp(256px, 23vw, 360px);
   min-height: 0;
 }
 
@@ -3029,9 +3029,9 @@ main {
 .board__palette {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-height: 0;
-  padding: 0.9rem 0.75rem;
+  padding: 1.1rem 1rem;
   overflow-y: auto;
   background: var(--ink-2);
   border-right: 1px solid var(--line);
@@ -3098,14 +3098,14 @@ main {
   gap: 0.5rem;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 .board__palettemeta {
-  font-size: 0.62rem;
+  font-size: 0.72rem;
   letter-spacing: 0.04em;
   color: var(--brass);
 }
@@ -3118,9 +3118,9 @@ main {
 
 .board__rolefilter {
   --role-color: var(--brass);
-  padding: 0.28rem 0.3rem;
+  padding: 0.36rem 0.35rem;
   overflow: hidden;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--paper-dim);
@@ -3153,7 +3153,7 @@ main {
 .board__agents {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.4rem;
+  gap: 0.55rem;
 }
 
 .board__agentbtn {
@@ -3161,8 +3161,8 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.3rem 0.2rem;
+  gap: 0.38rem;
+  padding: 0.45rem 0.3rem 0.4rem;
   color: var(--paper-dim);
   background: var(--ink-3);
   border: 1px solid var(--line);
@@ -3212,7 +3212,7 @@ main {
 .board__agentname {
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.56rem;
+  font-size: 0.68rem;
   line-height: 1;
   text-align: center;
   text-overflow: ellipsis;
@@ -3222,7 +3222,7 @@ main {
 .board__markers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
+  gap: 0.55rem;
 }
 
 .board__markerbtn {
@@ -3230,8 +3230,8 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.4rem 0.2rem;
+  gap: 0.4rem;
+  padding: 0.6rem 0.35rem 0.5rem;
   color: var(--paper-dim);
   background: var(--ink-3);
   border: 1px solid var(--line);
@@ -3248,8 +3248,8 @@ main {
 }
 
 .board__markername {
-  font-size: 0.58rem;
-  line-height: 1;
+  font-size: 0.7rem;
+  line-height: 1.05;
   text-align: center;
 }
 
@@ -3609,12 +3609,12 @@ main {
 .board__seqbtn {
   display: grid;
   place-items: center;
-  height: 1.85rem;
-  font-size: 0.72rem;
+  height: 2.4rem;
+  font-size: 0.92rem;
   color: var(--paper-dim);
   background: var(--ink-3);
   border: 1px solid var(--line);
-  border-radius: 0.35rem;
+  border-radius: 0.4rem;
   transition: color 0.15s ease, border-color 0.15s ease,
     background-color 0.15s ease;
 }
@@ -3636,7 +3636,7 @@ main {
 }
 
 .board__seqadd {
-  font-size: 1rem;
+  font-size: 1.25rem;
 }
 
 .board__seqadd:hover:not(:disabled) {
@@ -3702,9 +3702,9 @@ main {
 .board__seqstep-main {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
   width: 100%;
-  padding: 0.4rem 0.45rem;
+  padding: 0.55rem 0.55rem;
   color: var(--paper-dim);
   background: transparent;
   border: none;
@@ -3724,10 +3724,10 @@ main {
   display: grid;
   place-items: center;
   flex: none;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  padding: 0 0.2rem;
-  font-size: 0.6rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.25rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: var(--ink);
   background: var(--paper-dim);
@@ -3742,7 +3742,7 @@ main {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3750,10 +3750,10 @@ main {
 
 .board__seqstep-tag {
   flex: none;
-  max-width: 4.5rem;
+  max-width: 5.5rem;
   overflow: hidden;
-  padding: 0.06rem 0.3rem;
-  font-size: 0.56rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.64rem;
   letter-spacing: 0.03em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3779,8 +3779,8 @@ main {
   display: grid;
   place-items: center;
   flex: 1;
-  height: 1.6rem;
-  font-size: 0.7rem;
+  height: 1.95rem;
+  font-size: 0.82rem;
   color: var(--paper-dim);
   background: var(--ink-3);
   border: 1px solid var(--line);
