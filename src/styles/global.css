@@ -804,20 +804,6 @@ main {
   color: var(--paper-dim);
 }
 
-.ability__slot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 0 2px;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.5rem;
-  line-height: 1.15;
-  color: var(--paper-dim);
-  background: rgba(12, 14, 17, 0.85);
-  border-top-left-radius: 3px;
-}
-
 .carousel__abilities li:hover,
 .carousel__abilities li:focus-visible {
   color: var(--paper);
@@ -3428,18 +3414,6 @@ main {
   color: var(--paper-dim);
   font-family: var(--font-display);
   font-weight: 600;
-}
-
-.board__abilitykey {
-  position: absolute;
-  right: 2px;
-  bottom: 1px;
-  padding: 0 2px;
-  font-size: 0.58rem;
-  line-height: 1;
-  color: var(--paper-dim);
-  background: rgba(12, 14, 17, 0.85);
-  border-radius: 3px;
 }
 
 .board__dockstate {

@@ -1103,7 +1103,6 @@ export default function BoardCanvas({
                     ) : (
                       <span aria-hidden="true">{ability.slot}</span>
                     )}
-                    <span className="board__abilitykey">{ability.slot}</span>
                   </button>
                 )
               })}

@@ -21,7 +21,6 @@ export default function AgentAbilities({ agent }: { agent: Agent }) {
                   {slot ?? '•'}
                 </span>
               )}
-              {slot && <span className="ability__slot">{slot}</span>}
             </span>
             <span className="ability__name">{ability.name}</span>
             <span className="ability__desc" role="tooltip">

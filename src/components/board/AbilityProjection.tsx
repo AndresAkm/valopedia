@@ -81,7 +81,6 @@ export default function AbilityProjection({
   const scale = clamp(token.scaleMultiplier ?? 1, 0.3, 6)
   const color = token.color
   const iconUrl = token.displayIcon ?? token.image
-  const slot = token.abilitySlot ?? token.slot
   const iconClipId = `proj-icon-${token.id}`
   const handleR = Math.max(minDim * 0.008, 4.5)
   const outlineWidth = Math.max(minDim * 0.0025, 1.5)
@@ -116,24 +115,6 @@ export default function AbilityProjection({
               preserveAspectRatio="none"
             />
           </>
-        )}
-        {slot && (
-          <g transform={`translate(${r * 0.62} ${r * 0.62})`}>
-            <circle
-              r={r * 0.46}
-              fill={NODE_FILL}
-              stroke={color}
-              strokeWidth={r * 0.09}
-            />
-            <text
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={r * 0.56}
-              fill={color}
-            >
-              {slot}
-            </text>
-          </g>
         )}
       </g>
     )
