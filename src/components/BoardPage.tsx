@@ -20,10 +20,7 @@ import {
   ROLE_HEX,
   STROKE_WIDTHS,
 } from '../content/boardAssets'
-import {
-  abilityUuidFor,
-  getAbilityShapeConfig,
-} from '../content/abilityShapes'
+import { abilityUuidFor, getAbilityShapeConfig } from '../content/abilityShapes'
 import { createId } from '../lib/id'
 import { prefetchIcon } from '../lib/iconCache'
 import type { AgentAbility } from '../lib/valorantApi'
@@ -36,10 +33,12 @@ import {
   parseBoardJson,
   renderBoardPng,
   renderSequenceVideo,
+  type VideoSettings,
 } from '../lib/exportBoard'
 import BoardCanvas, { type PlaceTarget } from './board/BoardCanvas'
 import MarkerGlyph from './board/MarkerGlyph'
 import SequencePanel from './board/SequencePanel'
+import SkipLink from './SkipLink'
 
 function EraserGlyph() {
   return (
@@ -68,7 +67,12 @@ const TOOLS: { id: BoardTool; label: string; glyph: string }[] = [
   { id: 'eraser', label: 'Goma', glyph: '' },
 ]
 
-const AGENT_ROLES: Role[] = ['Duelista', 'Controlador', 'Iniciador', 'Centinela']
+const AGENT_ROLES: Role[] = [
+  'Duelista',
+  'Controlador',
+  'Iniciador',
+  'Centinela',
+]
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -105,7 +109,13 @@ export default function BoardPage() {
   const [exportingPng, setExportingPng] = useState(false)
   const [recording, setRecording] = useState(false)
   const [recordProgress, setRecordProgress] = useState<string | null>(null)
+  const [videoSettings, setVideoSettings] = useState<VideoSettings>({
+    fps: 30,
+    maxDim: 1280,
+    bitrate: 5_000_000,
+  })
   const cancelRecordRef = useRef(false)
+  const saveFailedRef = useRef(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [placing, setPlacing] = useState<PlaceTarget | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -143,7 +153,8 @@ export default function BoardPage() {
     load,
   } = useBoardHistory()
 
-  const current = available.find((map) => map.name === selectedMap) ?? available[0]
+  const current =
+    available.find((map) => map.name === selectedMap) ?? available[0]
   const imageUrl = current ? getCenitalImage(current.name) : undefined
 
   useEffect(() => {
@@ -169,7 +180,19 @@ export default function BoardPage() {
   useEffect(() => {
     if (hydratedMap !== selectedMap) return
     const timer = window.setTimeout(() => {
-      saveBoard(selectedMap, { steps, activeStepIndex, rotated })
+      const saved = saveBoard(selectedMap, {
+        steps,
+        activeStepIndex,
+        rotated,
+      })
+      if (!saved && !saveFailedRef.current) {
+        saveFailedRef.current = true
+        setNotice(
+          'No se pudo guardar. Revisa el espacio de almacenamiento del navegador.',
+        )
+      } else if (saved) {
+        saveFailedRef.current = false
+      }
     }, 350)
     return () => window.clearTimeout(timer)
   }, [steps, activeStepIndex, rotated, selectedMap, hydratedMap])
@@ -298,7 +321,11 @@ export default function BoardPage() {
       const agent = tokens.find((token) => token.id === target.agentId)
       const agentName = agent?.label ?? ''
       const ability = target.ability
-      const config = getAbilityShapeConfig(agentName, ability.slot, ability.name)
+      const config = getAbilityShapeConfig(
+        agentName,
+        ability.slot,
+        ability.name,
+      )
       const icon = ability.icon ?? undefined
       if (icon) prefetchIcon(icon)
       addToken({
@@ -419,6 +446,7 @@ export default function BoardPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, undo, redo, removeToken, removeAgent, tokens])
 
   function clearBoard() {
@@ -457,7 +485,7 @@ export default function BoardPage() {
   const empty = tokens.length === 0 && strokes.length === 0
   const drawing = tool !== 'select'
   const selectedToken = selectedId
-    ? tokens.find((token) => token.id === selectedId) ?? null
+    ? (tokens.find((token) => token.id === selectedId) ?? null)
     : null
   const colorTarget = tool === 'select' ? selectedToken : null
   const activeColor = colorTarget?.color ?? color
@@ -505,6 +533,9 @@ export default function BoardPage() {
         imageUrl: activeImage,
         mapName: activeMap.name,
         content: { steps, activeStepIndex, rotated },
+        fps: videoSettings.fps,
+        maxDim: videoSettings.maxDim,
+        bitrate: videoSettings.bitrate,
         onProgress: (info) => {
           setRecordProgress(
             info.phase === 'preparing'
@@ -553,6 +584,7 @@ export default function BoardPage() {
 
   return (
     <div className="boardpage" ref={pageRef}>
+      <SkipLink targetId="board-main">Saltar al tablero</SkipLink>
       <header className="boardpage__bar">
         <a className="boardpage__back" href="#top">
           ‹ Volver
@@ -584,7 +616,8 @@ export default function BoardPage() {
                 aria-label="Mapas disponibles"
               >
                 {available.map((map) => {
-                  const thumb = getMapImage(map.name) ?? getCenitalImage(map.name)
+                  const thumb =
+                    getMapImage(map.name) ?? getCenitalImage(map.name)
                   return (
                     <button
                       key={map.name}
@@ -735,16 +768,18 @@ export default function BoardPage() {
         </div>
       </header>
 
-      <div className="boardpage__tools" role="toolbar" aria-label="Herramientas de dibujo">
+      <div
+        className="boardpage__tools"
+        role="toolbar"
+        aria-label="Herramientas de dibujo"
+      >
         <div className="board__toolgroup">
           {TOOLS.map((item) => (
             <button
               key={item.id}
               type="button"
               className={
-                tool === item.id
-                  ? 'board__toolbtn is-active'
-                  : 'board__toolbtn'
+                tool === item.id ? 'board__toolbtn is-active' : 'board__toolbtn'
               }
               onClick={() => {
                 setTool(item.id)
@@ -827,7 +862,12 @@ export default function BoardPage() {
         )}
       </div>
 
-      <div className="boardpage__main">
+      <div
+        className="boardpage__main"
+        id="board-main"
+        data-route-focus
+        tabIndex={-1}
+      >
         <aside
           className="board__palette board__palette--left"
           aria-label="Agregar agentes"
@@ -881,16 +921,13 @@ export default function BoardPage() {
                   count >= MAX_AGENTS_PER_AGENT ||
                   agentTotal >= MAX_AGENTS_TOTAL
                 const active =
-                  placing?.kind === 'agent' &&
-                  placing.agent.name === agent.name
+                  placing?.kind === 'agent' && placing.agent.name === agent.name
                 return (
                   <button
                     key={agent.name}
                     type="button"
                     className={
-                      active
-                        ? 'board__agentbtn is-active'
-                        : 'board__agentbtn'
+                      active ? 'board__agentbtn is-active' : 'board__agentbtn'
                     }
                     onClick={() => pickAgent(agent)}
                     disabled={maxed}
@@ -984,6 +1021,8 @@ export default function BoardPage() {
             onExportSequence={exportSequenceJson}
             onExportVideo={exportVideo}
             exportingVideo={recording}
+            videoSettings={videoSettings}
+            onChangeVideoSettings={setVideoSettings}
           />
 
           <div className="board__palettegroup">
@@ -1000,9 +1039,7 @@ export default function BoardPage() {
                     key={preset.type}
                     type="button"
                     className={
-                      active
-                        ? 'board__markerbtn is-active'
-                        : 'board__markerbtn'
+                      active ? 'board__markerbtn is-active' : 'board__markerbtn'
                     }
                     onClick={() => pickMarker(preset)}
                     disabled={maxed}

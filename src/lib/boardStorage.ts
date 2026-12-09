@@ -1,5 +1,6 @@
 import type { BoardContent } from '../types/board'
 import { createEmptyContent, normalizeContent } from './boardSequence'
+import { sanitizeContent } from './boardSchema'
 
 const STORAGE_PREFIX = 'valopedia.board.v1.'
 const STORAGE_VERSION = 1
@@ -18,14 +19,14 @@ export function loadBoard(mapName: string): BoardContent {
         ? (parsed as Record<string, unknown>)
         : null
     const content = record?.content ?? parsed
-    return normalizeContent(content)
+    return sanitizeContent(normalizeContent(content))
   } catch {
     /* storage unavailable or corrupted */
   }
   return createEmptyContent()
 }
 
-export function saveBoard(mapName: string, content: BoardContent) {
+export function saveBoard(mapName: string, content: BoardContent): boolean {
   try {
     window.localStorage.setItem(
       key(mapName),
@@ -35,8 +36,10 @@ export function saveBoard(mapName: string, content: BoardContent) {
         content,
       }),
     )
+    return true
   } catch {
     /* storage unavailable or full */
+    return false
   }
 }
 

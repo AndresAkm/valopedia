@@ -5,6 +5,7 @@ import type {
   MarkerType,
 } from '../types/board'
 import { activeStep, normalizeContent, tokensOf } from './boardSequence'
+import { sanitizeContent } from './boardSchema'
 import { interpolateTokens } from '../components/board/stepTransition'
 import {
   ABILITY_ICON_SCALE,
@@ -80,12 +81,19 @@ function drawStroke(
 
   if (points.length === 1) {
     ctx.beginPath()
-    ctx.arc(points[0].x * size.x, points[0].y * size.y, width / 2, 0, Math.PI * 2)
+    ctx.arc(
+      points[0].x * size.x,
+      points[0].y * size.y,
+      width / 2,
+      0,
+      Math.PI * 2,
+    )
     ctx.fill()
     return
   }
 
-  const arrow = stroke.tool === 'arrow' ? getArrowGeometry(points, size, width) : null
+  const arrow =
+    stroke.tool === 'arrow' ? getArrowGeometry(points, size, width) : null
 
   ctx.beginPath()
   points.forEach((point, index) => {
@@ -247,8 +255,7 @@ async function drawTacticalProjection(
   const ay = (token.yPercent ?? token.pos.y) * size.y
   const rotation = ((token.rotationDeg ?? token.rotation ?? 0) * Math.PI) / 180
   const color = token.color
-  const meter = (value: number) =>
-    metersToPixels(value, size, mapScale) * scale
+  const meter = (value: number) => metersToPixels(value, size, mapScale) * scale
   const strokeWidth = Math.max(min * 0.0028, 1.5)
   const iconR = Math.min(
     clamp(min * ABILITY_ICON_SCALE, 6, 22),
@@ -461,7 +468,8 @@ async function drawToken(
   ctx.fillStyle = '#0c0e11'
   ctx.fill()
   ctx.lineWidth = r * 0.14
-  ctx.strokeStyle = token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
+  ctx.strokeStyle =
+    token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
   ctx.stroke()
 
   if (token.kind === 'agent' && token.image) {
@@ -477,7 +485,8 @@ async function drawToken(
       /* face unavailable */
     }
   } else {
-    ctx.fillStyle = token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
+    ctx.fillStyle =
+      token.kind === 'agent' ? SIDE_HEX[token.side ?? 'ataque'] : token.color
     ctx.font = `600 ${r}px system-ui, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -535,8 +544,22 @@ function drawMarkerGlyph(
     ctx.lineJoin = 'round'
     ctx.beginPath()
     ctx.moveTo(x - 19 * k, y)
-    ctx.bezierCurveTo(x - 19 * k, y - 13 * k, x + 19 * k, y - 13 * k, x + 19 * k, y)
-    ctx.bezierCurveTo(x + 19 * k, y + 13 * k, x - 19 * k, y + 13 * k, x - 19 * k, y)
+    ctx.bezierCurveTo(
+      x - 19 * k,
+      y - 13 * k,
+      x + 19 * k,
+      y - 13 * k,
+      x + 19 * k,
+      y,
+    )
+    ctx.bezierCurveTo(
+      x + 19 * k,
+      y + 13 * k,
+      x - 19 * k,
+      y + 13 * k,
+      x - 19 * k,
+      y,
+    )
     ctx.closePath()
     ctx.stroke()
     ctx.beginPath()
@@ -773,12 +796,19 @@ export type VideoProgress = {
   stepCount: number
 }
 
+export type VideoSettings = {
+  fps: number
+  maxDim: number
+  bitrate: number
+}
+
 export type SequenceVideoOptions = {
   imageUrl: string
   mapName: string
   content: BoardContent
   fps?: number
   maxDim?: number
+  bitrate?: number
   pauseMs?: number
   transitionMs?: number
   onProgress?: (info: VideoProgress) => void
@@ -813,6 +843,7 @@ export async function renderSequenceVideo(
     content,
     fps = VIDEO_FPS,
     maxDim = VIDEO_MAX_DIM,
+    bitrate = VIDEO_BITRATE,
     pauseMs = VIDEO_PAUSE_MS,
     transitionMs = VIDEO_TRANSITION_MS,
     onProgress,
@@ -893,7 +924,7 @@ export async function renderSequenceVideo(
   const stream = canvas.captureStream(fps)
   const recorder = new MediaRecorder(stream, {
     mimeType,
-    videoBitsPerSecond: VIDEO_BITRATE,
+    videoBitsPerSecond: bitrate,
   })
   const chunks: Blob[] = []
 
@@ -985,7 +1016,7 @@ export function parseBoardJson(
     }
     return {
       mapName: typeof record.map === 'string' ? record.map : null,
-      content: normalizeContent(content),
+      content: sanitizeContent(normalizeContent(content)),
     }
   } catch {
     return null

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { StrategyStep } from '../../types/board'
+import type { VideoSettings } from '../../lib/exportBoard'
 
 const TAG_SUGGESTIONS = [
   'Default',
@@ -25,6 +26,8 @@ type Props = {
   onExportSequence: () => void
   onExportVideo: () => void
   exportingVideo?: boolean
+  videoSettings: VideoSettings
+  onChangeVideoSettings: (next: VideoSettings) => void
 }
 
 export default function SequencePanel({
@@ -42,11 +45,14 @@ export default function SequencePanel({
   onExportSequence,
   onExportVideo,
   exportingVideo = false,
+  videoSettings,
+  onChangeVideoSettings,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftName, setDraftName] = useState('')
   const [tagId, setTagId] = useState<string | null>(null)
   const [draftTag, setDraftTag] = useState('')
+  const [showVideoSettings, setShowVideoSettings] = useState(false)
 
   const sequenceEmpty = steps.every(
     (step) =>
@@ -110,7 +116,9 @@ export default function SequencePanel({
         <button
           type="button"
           className={
-            playing ? 'board__seqbtn board__seqplay is-active' : 'board__seqbtn board__seqplay'
+            playing
+              ? 'board__seqbtn board__seqplay is-active'
+              : 'board__seqbtn board__seqplay'
           }
           onClick={onTogglePlay}
           disabled={steps.length < 2}
@@ -159,7 +167,81 @@ export default function SequencePanel({
         >
           {exportingVideo ? 'Grabando…' : 'Exportar video'}
         </button>
+        <button
+          type="button"
+          className={
+            showVideoSettings
+              ? 'board__seqexport board__seqgear is-active'
+              : 'board__seqexport board__seqgear'
+          }
+          onClick={() => setShowVideoSettings((value) => !value)}
+          aria-expanded={showVideoSettings}
+          title="Opciones de video"
+          aria-label="Opciones de video"
+        >
+          ⚙
+        </button>
       </div>
+
+      {showVideoSettings && (
+        <div className="board__videosettings">
+          <label className="board__videosetting">
+            <span>FPS</span>
+            <select
+              value={videoSettings.fps}
+              onChange={(event) =>
+                onChangeVideoSettings({
+                  ...videoSettings,
+                  fps: Number(event.target.value),
+                })
+              }
+            >
+              <option value={24}>24</option>
+              <option value={30}>30</option>
+              <option value={60}>60</option>
+            </select>
+          </label>
+          <label className="board__videosetting">
+            <span>Resolución</span>
+            <select
+              value={videoSettings.maxDim}
+              onChange={(event) => {
+                const maxDim = Number(event.target.value)
+                onChangeVideoSettings({
+                  ...videoSettings,
+                  maxDim,
+                  bitrate:
+                    maxDim >= 1920
+                      ? 8_000_000
+                      : maxDim >= 1280
+                        ? 5_000_000
+                        : 2_500_000,
+                })
+              }}
+            >
+              <option value={960}>960 px</option>
+              <option value={1280}>1280 px</option>
+              <option value={1920}>1920 px</option>
+            </select>
+          </label>
+          <label className="board__videosetting">
+            <span>Bitrate</span>
+            <select
+              value={videoSettings.bitrate}
+              onChange={(event) =>
+                onChangeVideoSettings({
+                  ...videoSettings,
+                  bitrate: Number(event.target.value),
+                })
+              }
+            >
+              <option value={2_500_000}>2,5 Mbps</option>
+              <option value={5_000_000}>5 Mbps</option>
+              <option value={8_000_000}>8 Mbps</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       <div className="board__seqlist">
         {steps.map((step, index) => {
