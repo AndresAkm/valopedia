@@ -155,8 +155,8 @@ export default function AbilityProjection({
   }
 
   let body: React.ReactNode
-  let overlay: React.ReactNode = null
-  let hit: React.ReactNode = null
+  let overlay: React.ReactNode
+  let hit: React.ReactNode
 
   if (config.shape === 'smoke' || config.shape === 'zone') {
     const r =
