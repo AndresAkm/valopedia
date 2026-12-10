@@ -68,6 +68,17 @@ export function interpolateTokens(
       )
     }
 
+    if (
+      source.widthMultiplier !== undefined ||
+      target.widthMultiplier !== undefined
+    ) {
+      merged.widthMultiplier = lerp(
+        source.widthMultiplier ?? 1,
+        target.widthMultiplier ?? 1,
+        t,
+      )
+    }
+
     result.push(merged)
   }
 

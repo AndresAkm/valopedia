@@ -292,10 +292,14 @@ async function drawTacticalProjection(
   }
 
   if (config.shape === 'wall') {
-    const length = Math.max(meter(config.lengthMeters ?? 9), min * 0.025)
+    const lengthScale = clamp(token.scaleMultiplier ?? 1, 0.3, 12)
+    const widthScale = clamp(token.widthMultiplier ?? 1, 0.2, 15)
+    const length = Math.max(
+      metersToPixels(config.lengthMeters ?? 9, size, mapScale) * lengthScale,
+      min * 0.025,
+    )
     const thickness = Math.max(
-      meter(config.widthMeters ?? 0.9) *
-        clamp(token.widthMultiplier ?? 1, 0.2, 6),
+      metersToPixels(config.widthMeters ?? 0.9, size, mapScale) * widthScale,
       min * 0.012,
     )
     ctx.save()
