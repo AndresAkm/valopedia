@@ -37,6 +37,7 @@ import type {
   EphemeralSubscribe,
 } from '../../hooks/useBoardSync'
 import { isRepeatableMarker, type MarkerPreset } from '../../content/markers'
+import { getSiteLabels } from '../../content/siteLabels'
 import AbilityProjection from './AbilityProjection'
 import MarkerGlyph from './MarkerGlyph'
 import RemoteCursorsLayer from './RemoteCursorsLayer'
@@ -294,6 +295,7 @@ export default function BoardCanvas({
     ) ?? null
   const { abilities, status } = useAgentAbilities(selectedAgent?.label ?? null)
   const mapScale = useMapScale(mapName)
+  const siteLabels = getSiteLabels(mapName)
 
   useEffect(() => {
     let alive = true
@@ -1181,6 +1183,30 @@ export default function BoardCanvas({
                 preserveAspectRatio="xMidYMid meet"
               />
             </g>
+
+            {siteLabels.map((site) => {
+              const px = (rotated ? 1 - site.x : site.x) * size.x
+              const py = (rotated ? 1 - site.y : site.y) * size.y
+              const fontSize = Math.min(size.x, size.y) * 0.026
+              return (
+                <text
+                  key={site.label}
+                  x={px}
+                  y={py}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={fontSize}
+                  fontWeight={800}
+                  fill="#ffffff"
+                  stroke="rgba(0, 0, 0, 0.55)"
+                  strokeWidth={fontSize * 0.09}
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {site.label}
+                </text>
+              )
+            })}
 
             <ConfirmedStrokesLayer strokes={strokes} size={size} />
             {draft && renderStrokeNode(draft, size, true)}

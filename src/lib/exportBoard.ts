@@ -22,6 +22,7 @@ import {
 import { getMapScale, type MapScale } from './valorantMaps'
 import { getArrowGeometry } from './arrowGeometry'
 import { fetchIconBlob } from './iconCache'
+import { getSiteLabels } from '../content/siteLabels'
 
 type Size = { x: number; y: number }
 
@@ -724,6 +725,24 @@ async function renderFrame({
   ctx.restore()
 
   const min = Math.min(size.x, size.y)
+  const siteLabels = getSiteLabels(mapName)
+  if (siteLabels.length > 0) {
+    const fontSize = min * 0.026
+    ctx.font = `800 ${fontSize}px sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = fontSize * 0.18
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.fillStyle = '#ffffff'
+    for (const site of siteLabels) {
+      const px = (rotated ? 1 - site.x : site.x) * size.x
+      const py = (rotated ? 1 - site.y : site.y) * size.y
+      ctx.strokeText(site.label, px, py)
+      ctx.fillText(site.label, px, py)
+    }
+  }
+
   for (const stroke of strokes) drawStroke(ctx, stroke, size, min)
 
   const base = min * TOKEN_SCALE
