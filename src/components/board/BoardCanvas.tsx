@@ -23,8 +23,13 @@ import {
 import {
   TACTICAL_SHAPES,
   getAbilityShapeForToken,
-  metersToPixels,
 } from '../../content/abilityShapes'
+import {
+  ABILITY_LENGTH_LIMITS,
+  ABILITY_SCALE_LIMITS,
+  ABILITY_WIDTH_LIMITS,
+  measureAbility,
+} from '../../content/abilityGeometry'
 import { createId } from '../../lib/id'
 import { getArrowGeometry } from '../../lib/arrowGeometry'
 import { useAgentAbilities } from '../../hooks/useAgentAbilities'
@@ -95,10 +100,6 @@ export type PlaceTarget =
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 12
-const WALL_LENGTH_MIN = 0.3
-const WALL_LENGTH_MAX = 12
-const WALL_WIDTH_MIN = 0.2
-const WALL_WIDTH_MAX = 15
 const WHEEL_SENS = 0.0015
 const SELECT_COLOR = '#b98b4e'
 
@@ -698,16 +699,14 @@ export default function BoardCanvas({
     if (!size) return
     beginProjectionHandle(event, token)
     const config = getAbilityShapeForToken(token)
+    const metrics = measureAbility(config, size, mapScale)
     const center = tokenCenter(token)
     dragRef.current = {
       mode: 'wall-end',
       pointerId: event.pointerId,
       id: token.id,
       center,
-      baseLength: Math.max(
-        metersToPixels(config.lengthMeters ?? 9, size, mapScale),
-        1,
-      ),
+      baseLength: Math.max(metrics.baseLength, 1),
       rotationDeg: token.rotationDeg ?? token.rotation ?? 0,
     }
   }
@@ -719,16 +718,14 @@ export default function BoardCanvas({
     if (!size) return
     beginProjectionHandle(event, token)
     const config = getAbilityShapeForToken(token)
+    const metrics = measureAbility(config, size, mapScale)
     const center = tokenCenter(token)
     dragRef.current = {
       mode: 'wall-width',
       pointerId: event.pointerId,
       id: token.id,
       center,
-      baseThickness: Math.max(
-        metersToPixels(config.widthMeters ?? 0.9, size, mapScale),
-        1,
-      ),
+      baseThickness: Math.max(metrics.baseWidth, 1),
       rotationDeg: token.rotationDeg ?? token.rotation ?? 0,
     }
   }
@@ -849,8 +846,8 @@ export default function BoardCanvas({
       const distance = Math.hypot(map.x - drag.center.x, map.y - drag.center.y)
       const scaleMultiplier = clamp(
         drag.startScale * (distance / drag.startDistance),
-        0.3,
-        6,
+        ABILITY_SCALE_LIMITS.min,
+        ABILITY_SCALE_LIMITS.max,
       )
       onUpdateToken(drag.id, { scaleMultiplier })
       onDragPreview?.({
@@ -871,8 +868,8 @@ export default function BoardCanvas({
       const projected = Math.abs(dx * Math.cos(rot) + dy * Math.sin(rot))
       const scaleMultiplier = clamp(
         (projected * 2) / drag.baseLength,
-        WALL_LENGTH_MIN,
-        WALL_LENGTH_MAX,
+        ABILITY_LENGTH_LIMITS.min,
+        ABILITY_LENGTH_LIMITS.max,
       )
       onUpdateToken(drag.id, { scaleMultiplier })
       onDragPreview?.({
@@ -893,8 +890,8 @@ export default function BoardCanvas({
       const projected = Math.abs(-dx * Math.sin(rot) + dy * Math.cos(rot))
       const widthMultiplier = clamp(
         (projected * 2) / drag.baseThickness,
-        WALL_WIDTH_MIN,
-        WALL_WIDTH_MAX,
+        ABILITY_WIDTH_LIMITS.min,
+        ABILITY_WIDTH_LIMITS.max,
       )
       onUpdateToken(drag.id, { widthMultiplier })
       onDragPreview?.({
@@ -1157,7 +1154,7 @@ export default function BoardCanvas({
           viewBox={`0 0 ${size.x} ${size.y}`}
           preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label={`Tablero tÃ¡ctico del mapa ${mapName}. Usa las flechas para desplazar y + / - para hacer zoom.`}
+          aria-label={`Tablero táctico del mapa ${mapName}. Usa las flechas para desplazar y + / - para hacer zoom.`}
           tabIndex={0}
           onKeyDown={handleCanvasKeyDown}
           onPointerDown={handlePointerDown}
@@ -1352,7 +1349,7 @@ export default function BoardCanvas({
           </g>
         </svg>
       ) : (
-        <span className="board__loading">Cargando {mapName}â€¦</span>
+        <span className="board__loading">Cargando {mapName}…</span>
       )}
 
       <div className="board__controls">
@@ -1368,10 +1365,10 @@ export default function BoardCanvas({
           onClick={() => zoomByButton(0.8)}
           aria-label="Alejar"
         >
-          âˆ’
+          −
         </button>
         <button type="button" onClick={resetView} aria-label="Ajustar mapa">
-          â¤¢
+          ⤢
         </button>
       </div>
 
@@ -1409,7 +1406,7 @@ export default function BoardCanvas({
             title="Eliminar habilidad"
             aria-label="Eliminar habilidad"
           >
-            âœ•
+            ✕
           </button>
         </div>
       )}
@@ -1453,7 +1450,7 @@ export default function BoardCanvas({
           </div>
           <div className="board__dockslots">
             {status === 'loading' && (
-              <span className="board__dockstate">Cargandoâ€¦</span>
+              <span className="board__dockstate">Cargando…</span>
             )}
             {status === 'error' && (
               <button
@@ -1512,16 +1509,16 @@ export default function BoardCanvas({
       <span className="board__hint">
         {placing
           ? placing.kind === 'ability'
-            ? 'Haz clic en el mapa para colocar la habilidad Â· Esc para cancelar'
+            ? 'Haz clic en el mapa para colocar la habilidad · Esc para cancelar'
             : placing.kind === 'marker'
               ? `Haz clic para colocar ${placing.preset.label}${
                   isRepeatableMarker(placing.preset.type)
-                    ? ' Â· Puedes colocar varios'
+                    ? ' · Puedes colocar varios'
                     : ''
-                } Â· Esc para cancelar`
-              : `Haz clic para colocar a ${placing.agent.name} Â· Esc para cancelar`
+                } · Esc para cancelar`
+              : `Haz clic para colocar a ${placing.agent.name} · Esc para cancelar`
           : tool === 'select'
-            ? 'Arrastra para mover Â· Rueda para zoom'
+            ? 'Arrastra para mover · Rueda para zoom'
             : tool === 'eraser'
               ? 'Clic sobre un trazo para borrarlo'
               : 'Dibuja sobre el mapa'}

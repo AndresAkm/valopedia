@@ -1,6 +1,7 @@
 import { useCallback, useReducer } from 'react'
 import type {
   BoardContent,
+  BoardMode,
   BoardStroke,
   BoardToken,
   Vec2,
@@ -364,6 +365,13 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     })
   }, [])
 
+  const setMode = useCallback((mode: BoardMode) => {
+    dispatch({
+      type: 'commit',
+      update: (prev) => ({ ...prev, mode }),
+    })
+  }, [])
+
   const undo = useCallback(() => dispatch({ type: 'undo' }), [])
   const redo = useCallback(() => dispatch({ type: 'redo' }), [])
   const beginGesture = useCallback(() => dispatch({ type: 'begin' }), [])
@@ -390,6 +398,7 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     steps: state.present.steps,
     activeStepIndex: state.present.activeStepIndex,
     rotated: state.present.rotated,
+    mode: state.present.mode,
     isGesturing: state.gesture !== null,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
@@ -409,6 +418,7 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     setStepTag,
     removeStep,
     setActiveStep,
+    setMode,
     undo,
     redo,
     beginGesture,

@@ -110,5 +110,6 @@ export function sanitizeContent(content: BoardContent): BoardContent {
     steps: content.steps.map(sanitizeStep),
     activeStepIndex: content.activeStepIndex,
     rotated: content.rotated,
+    mode: content.mode === 'free' ? 'free' : 'strict',
   }
 }

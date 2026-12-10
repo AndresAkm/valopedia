@@ -15,6 +15,7 @@ import {
 import {
   DRAW_COLORS,
   MAX_AGENTS_PER_AGENT,
+  MAX_AGENTS_PER_SIDE,
   MAX_AGENTS_TOTAL,
   MAX_SPIKES,
   ROLE_HEX,
@@ -22,6 +23,11 @@ import {
 } from '../content/boardAssets'
 import { abilityUuidFor, getAbilityShapeConfig } from '../content/abilityShapes'
 import { createId } from '../lib/id'
+import {
+  defaultAgentSide,
+  hasStrictContentViolations,
+  resolveStrictAgentSide,
+} from '../lib/agentPlacement'
 import { prefetchIcon } from '../lib/iconCache'
 import type { AgentAbility } from '../lib/valorantApi'
 import { useBoardHistory } from '../hooks/useBoardHistory'
@@ -127,6 +133,9 @@ export default function BoardPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [placing, setPlacing] = useState<PlaceTarget | null>(null)
   const [playing, setPlaying] = useState(false)
+  const [modeDialog, setModeDialog] = useState<
+    'to-free' | 'to-strict-blocked' | 'confirm-clear-for-strict' | null
+  >(null)
   const pageRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -137,6 +146,7 @@ export default function BoardPage() {
     steps,
     activeStepIndex,
     rotated,
+    mode,
     isGesturing,
     canUndo,
     canRedo,
@@ -156,6 +166,7 @@ export default function BoardPage() {
     setStepTag,
     removeStep,
     setActiveStep,
+    setMode,
     undo,
     redo,
     beginGesture,
@@ -238,6 +249,7 @@ export default function BoardPage() {
         steps,
         activeStepIndex,
         rotated,
+        mode,
       })
       if (!saved && !saveFailedRef.current) {
         saveFailedRef.current = true
@@ -253,6 +265,7 @@ export default function BoardPage() {
     steps,
     activeStepIndex,
     rotated,
+    mode,
     selectedMap,
     hydratedMap,
     sync.status,
@@ -305,15 +318,20 @@ export default function BoardPage() {
 
   const agentCounts: Record<string, number> = {}
   let agentTotal = 0
+  let attackers = 0
+  let defenders = 0
   let spikeCount = 0
   for (const token of tokens) {
     if (token.kind === 'agent') {
       agentTotal += 1
       agentCounts[token.label] = (agentCounts[token.label] ?? 0) + 1
+      if ((token.side ?? 'ataque') === 'defensa') defenders += 1
+      else attackers += 1
     } else if (token.kind === 'marker' && token.markerType === 'spike') {
       spikeCount += 1
     }
   }
+  const strict = mode !== 'free'
 
   const visibleAgents =
     agentRole === 'Todos'
@@ -345,15 +363,29 @@ export default function BoardPage() {
 
   function pickAgent(agent: Agent) {
     const count = agentCounts[agent.name] ?? 0
-    if (count >= MAX_AGENTS_PER_AGENT) {
-      setNotice(
-        `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`,
+    if (strict) {
+      if (count >= MAX_AGENTS_PER_AGENT) {
+        setNotice(
+          `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`,
+        )
+        return
+      }
+      if (agentTotal >= MAX_AGENTS_TOTAL) {
+        setNotice(`Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`)
+        return
+      }
+      const side = resolveStrictAgentSide(
+        tokens,
+        agent.name,
+        rotated,
+        attackers,
+        defenders,
+        MAX_AGENTS_PER_SIDE,
       )
-      return
-    }
-    if (agentTotal >= MAX_AGENTS_TOTAL) {
-      setNotice(`Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`)
-      return
+      if (!side) {
+        setNotice('No hay cupo disponible en ningún lado para este agente')
+        return
+      }
     }
     setPlacing((prev) =>
       prev?.kind === 'agent' && prev.agent.name === agent.name
@@ -365,7 +397,7 @@ export default function BoardPage() {
   }
 
   function pickMarker(preset: MarkerPreset) {
-    if (preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
+    if (strict && preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
       setNotice(`Solo puedes colocar ${MAX_SPIKES} Spike por tablero`)
       return
     }
@@ -417,7 +449,7 @@ export default function BoardPage() {
 
     if (target.kind === 'marker') {
       const preset = target.preset
-      if (preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
+      if (strict && preset.type === 'spike' && spikeCount >= MAX_SPIKES) {
         setNotice(`Solo puedes colocar ${MAX_SPIKES} Spike por tablero`)
         setPlacing(null)
         return
@@ -444,12 +476,29 @@ export default function BoardPage() {
 
     const agent = target.agent
     const count = agentCounts[agent.name] ?? 0
-    if (count >= MAX_AGENTS_PER_AGENT || agentTotal >= MAX_AGENTS_TOTAL) {
-      setNotice(
-        count >= MAX_AGENTS_PER_AGENT
-          ? `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`
-          : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`,
-      )
+    if (strict) {
+      if (count >= MAX_AGENTS_PER_AGENT || agentTotal >= MAX_AGENTS_TOTAL) {
+        setNotice(
+          count >= MAX_AGENTS_PER_AGENT
+            ? `${agent.name} ya alcanzó el máximo de ${MAX_AGENTS_PER_AGENT} por tablero`
+            : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`,
+        )
+        setPlacing(null)
+        return
+      }
+    }
+    const side = strict
+      ? resolveStrictAgentSide(
+          tokens,
+          agent.name,
+          rotated,
+          attackers,
+          defenders,
+          MAX_AGENTS_PER_SIDE,
+        )
+      : defaultAgentSide(rotated)
+    if (!side) {
+      setNotice('No hay cupo disponible en ningún lado para este agente')
       setPlacing(null)
       return
     }
@@ -459,7 +508,7 @@ export default function BoardPage() {
       label: agent.name,
       image: getAgentImage(agent.name),
       role: agent.role,
-      side: 'ataque',
+      side,
       pos,
       xPercent: pos.x,
       yPercent: pos.y,
@@ -474,9 +523,77 @@ export default function BoardPage() {
     setPlacing(null)
   }
 
+  function hasBoardContent() {
+    return content.steps.some(
+      (step) =>
+        step.agents.length > 0 ||
+        step.abilities.length > 0 ||
+        step.markers.length > 0 ||
+        step.drawings.length > 0,
+    )
+  }
+
+  function requestModeChange(next: 'strict' | 'free') {
+    if (next === mode) return
+    if (next === 'free') {
+      if (hasBoardContent()) {
+        setModeDialog('to-free')
+        return
+      }
+      setMode('free')
+      return
+    }
+    // next strict
+    if (
+      hasStrictContentViolations(
+        content,
+        MAX_AGENTS_PER_AGENT,
+        MAX_AGENTS_PER_SIDE,
+        MAX_AGENTS_TOTAL,
+        MAX_SPIKES,
+      )
+    ) {
+      setModeDialog('to-strict-blocked')
+      return
+    }
+    setMode('strict')
+  }
+
   function deleteToken(id: string) {
     removeToken(id)
     if (selectedId === id) setSelectedId(null)
+  }
+
+  function changeSide(id: string, side: 'ataque' | 'defensa') {
+    const token = tokens.find((item) => item.id === id)
+    if (!token || token.kind !== 'agent') return
+    if (token.side === side) return
+    if (strict) {
+      const nextAttackers = side === 'ataque' ? attackers + 1 : attackers - 1
+      const nextDefenders = side === 'defensa' ? defenders + 1 : defenders - 1
+      if (side === 'ataque' && attackers >= MAX_AGENTS_PER_SIDE) {
+        setNotice(`Máximo ${MAX_AGENTS_PER_SIDE} atacantes por tablero`)
+        return
+      }
+      if (side === 'defensa' && defenders >= MAX_AGENTS_PER_SIDE) {
+        setNotice(`Máximo ${MAX_AGENTS_PER_SIDE} defensores por tablero`)
+        return
+      }
+      // prevent same-name same-side duplicates
+      const duplicate = tokens.some(
+        (item) =>
+          item.id !== id &&
+          item.kind === 'agent' &&
+          item.label === token.label &&
+          (item.side ?? 'ataque') === side,
+      )
+      if (duplicate) {
+        setNotice(`${token.label} ya tiene un agente en ${side}`)
+        return
+      }
+      if (nextAttackers < 0 || nextDefenders < 0) return
+    }
+    commitToken(id, { side })
   }
 
   useEffect(() => {
@@ -521,7 +638,7 @@ export default function BoardPage() {
     setMapPickerOpen(false)
     if (name === selectedMap) return
     if (sync.status === 'idle' || sync.isHost) {
-      saveBoard(selectedMap, { steps, activeStepIndex, rotated })
+      saveBoard(selectedMap, { steps, activeStepIndex, rotated, mode })
     }
     setSelectedMap(name)
     setPlacing(null)
@@ -561,7 +678,7 @@ export default function BoardPage() {
       const blob = await renderBoardPng({
         imageUrl: activeImage,
         mapName: activeMap.name,
-        content: { steps, activeStepIndex, rotated },
+        content: { steps, activeStepIndex, rotated, mode },
       })
       download(blob, exportFilename(activeMap.name, 'png'))
     } catch {
@@ -581,7 +698,7 @@ export default function BoardPage() {
 
   function exportSequenceJson() {
     const blob = new Blob(
-      [buildBoardJson(activeMap.name, { steps, activeStepIndex, rotated })],
+      [buildBoardJson(activeMap.name, { steps, activeStepIndex, rotated, mode })],
       { type: 'application/json' },
     )
     download(blob, exportFilename(activeMap.name, 'secuencia.json'))
@@ -596,7 +713,7 @@ export default function BoardPage() {
       const result = await renderSequenceVideo({
         imageUrl: activeImage,
         mapName: activeMap.name,
-        content: { steps, activeStepIndex, rotated },
+        content: { steps, activeStepIndex, rotated, mode },
         fps: videoSettings.fps,
         maxDim: videoSettings.maxDim,
         bitrate: videoSettings.bitrate,
@@ -774,6 +891,36 @@ export default function BoardPage() {
               title="Ver el mapa desde el lado defensor"
             >
               Defendiendo
+            </button>
+          </div>
+          <div
+            className="boardpage__sides"
+            role="group"
+            aria-label="Modo de reglas"
+          >
+            <button
+              type="button"
+              className={
+                strict ? 'boardpage__side is-active' : 'boardpage__side'
+              }
+              onClick={() => requestModeChange('strict')}
+              disabled={recording}
+              aria-pressed={strict}
+              title="Modo estricto: aplica las reglas de Valorant (5 por lado, 2 por agente, 1 spike)"
+            >
+              Estricto
+            </button>
+            <button
+              type="button"
+              className={
+                strict ? 'boardpage__side' : 'boardpage__side is-active'
+              }
+              onClick={() => requestModeChange('free')}
+              disabled={recording}
+              aria-pressed={!strict}
+              title="Modo libre: sin límites de agentes ni marcadores"
+            >
+              Libre
             </button>
           </div>
           <button
@@ -1000,9 +1147,21 @@ export default function BoardPage() {
               {visibleAgents.map((agent) => {
                 const image = getAgentImage(agent.name)
                 const count = agentCounts[agent.name] ?? 0
+                const resolvedSide = strict
+                  ? resolveStrictAgentSide(
+                      tokens,
+                      agent.name,
+                      rotated,
+                      attackers,
+                      defenders,
+                      MAX_AGENTS_PER_SIDE,
+                    )
+                  : defaultAgentSide(rotated)
                 const maxed =
-                  count >= MAX_AGENTS_PER_AGENT ||
-                  agentTotal >= MAX_AGENTS_TOTAL
+                  strict &&
+                  (count >= MAX_AGENTS_PER_AGENT ||
+                    agentTotal >= MAX_AGENTS_TOTAL ||
+                    !resolvedSide)
                 const active =
                   placing?.kind === 'agent' && placing.agent.name === agent.name
                 return (
@@ -1018,8 +1177,12 @@ export default function BoardPage() {
                       maxed
                         ? count >= MAX_AGENTS_PER_AGENT
                           ? `${agent.name}: máximo ${MAX_AGENTS_PER_AGENT} por tablero`
-                          : `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`
-                        : `Arrastra o coloca a ${agent.name} (${count}/${MAX_AGENTS_PER_AGENT})`
+                          : agentTotal >= MAX_AGENTS_TOTAL
+                            ? `Máximo ${MAX_AGENTS_TOTAL} agentes por tablero`
+                            : 'No hay cupo disponible en ningún lado'
+                        : strict
+                          ? `Arrastra o coloca a ${agent.name} (${count}/${MAX_AGENTS_PER_AGENT})`
+                          : `Arrastra o coloca a ${agent.name}`
                     }
                     style={{ borderColor: ROLE_HEX[agent.role] }}
                     draggable
@@ -1076,7 +1239,7 @@ export default function BoardPage() {
           onPlace={place}
           onCancelPlace={cancelPlace}
           onDeleteToken={deleteToken}
-          onChangeSide={(id, side) => commitToken(id, { side })}
+          onChangeSide={changeSide}
           onChangeShape={(id, shape) =>
             commitToken(id, { abilityShape: shape })
           }
@@ -1120,7 +1283,7 @@ export default function BoardPage() {
             <div className="board__markers">
               {MARKER_PRESETS.map((preset) => {
                 const maxed =
-                  preset.type === 'spike' && spikeCount >= MAX_SPIKES
+                  strict && preset.type === 'spike' && spikeCount >= MAX_SPIKES
                 const active =
                   placing?.kind === 'marker' &&
                   placing.preset.type === preset.type
@@ -1166,6 +1329,97 @@ export default function BoardPage() {
           </div>
         </aside>
       </div>
+
+      {modeDialog && (
+        <div
+          className="boardpage__modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mode-dialog-title"
+        >
+          <button
+            type="button"
+            className="boardpage__modalbackdrop"
+            aria-label="Cerrar"
+            onClick={() => setModeDialog(null)}
+          />
+          <div className="boardpage__modaldialog">
+            <h2 id="mode-dialog-title" className="boardpage__modaltitle">
+              {modeDialog === 'to-free' ? 'Cambiar a modo libre' : 'No se puede volver a estricto'}
+            </h2>
+            <p className="boardpage__modaltext">
+              {modeDialog === 'to-free'
+                ? 'Si ingresas a modo libre, al volver a modo estricto se perderá la configuración actual si no se cumplen las reglas.'
+                : modeDialog === 'to-strict-blocked'
+                  ? 'La alineación actual no cumple las reglas del modo estricto. Ajusta el tablero antes de volver a estricto o límpialo para empezar de cero.'
+                  : 'Se eliminará lo colocado en el tablero y se activará el modo estricto. Esta acción no se puede deshacer desde aquí.'}
+            </p>
+            <div className="boardpage__modalactions">
+              {modeDialog === 'to-free' ? (
+                <>
+                  <button
+                    type="button"
+                    className="boardpage__btn"
+                    onClick={() => setModeDialog(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="boardpage__btn boardpage__btn--danger"
+                    onClick={() => {
+                      setMode('free')
+                      setModeDialog(null)
+                    }}
+                  >
+                    Pasar a libre
+                  </button>
+                </>
+              ) : modeDialog === 'to-strict-blocked' ? (
+                <>
+                  <button
+                    type="button"
+                    className="boardpage__btn"
+                    onClick={() => setModeDialog(null)}
+                  >
+                    Entendido
+                  </button>
+                  <button
+                    type="button"
+                    className="boardpage__btn boardpage__btn--danger"
+                    onClick={() => setModeDialog('confirm-clear-for-strict')}
+                  >
+                    Limpiar tablero
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="boardpage__btn"
+                    onClick={() => setModeDialog('to-strict-blocked')}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="boardpage__btn boardpage__btn--danger"
+                    onClick={() => {
+                      clear()
+                      setSelectedId(null)
+                      setPlacing(null)
+                      setMode('strict')
+                      setModeDialog(null)
+                    }}
+                  >
+                    Confirmar limpieza
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

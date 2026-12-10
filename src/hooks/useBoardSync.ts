@@ -78,6 +78,7 @@ function serializeSyncState(
     mapId,
     steps: content.steps,
     rotated: content.rotated,
+    mode: content.mode ?? 'strict',
     activeStepIndex: includeActiveStep ? content.activeStepIndex : -1,
   })
 }

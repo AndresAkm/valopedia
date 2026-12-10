@@ -15,10 +15,8 @@ import {
   SIDE_HEX,
   TOKEN_SCALE,
 } from '../content/boardAssets'
-import {
-  getAbilityShapeForToken,
-  metersToPixels,
-} from '../content/abilityShapes'
+import { getAbilityShapeForToken } from '../content/abilityShapes'
+import { measureAbility } from '../content/abilityGeometry'
 import { getMapScale, type MapScale } from './valorantMaps'
 import { getArrowGeometry } from './arrowGeometry'
 import { fetchIconBlob } from './iconCache'
@@ -251,12 +249,14 @@ async function drawTacticalProjection(
 ) {
   const config = getAbilityShapeForToken(token)
   const min = Math.min(size.x, size.y)
-  const scale = clamp(token.scaleMultiplier ?? 1, 0.3, 6)
   const ax = (token.xPercent ?? token.pos.x) * size.x
   const ay = (token.yPercent ?? token.pos.y) * size.y
   const rotation = ((token.rotationDeg ?? token.rotation ?? 0) * Math.PI) / 180
   const color = token.color
-  const meter = (value: number) => metersToPixels(value, size, mapScale) * scale
+  const metrics = measureAbility(config, size, mapScale, {
+    scaleMultiplier: token.scaleMultiplier,
+    widthMultiplier: token.widthMultiplier,
+  })
   const strokeWidth = Math.max(min * 0.0028, 1.5)
   const iconR = Math.min(
     clamp(min * ABILITY_ICON_SCALE, 6, 22),
@@ -269,13 +269,7 @@ async function drawTacticalProjection(
   ctx.lineWidth = strokeWidth
 
   if (config.shape === 'smoke' || config.shape === 'zone') {
-    const r =
-      config.shape === 'smoke' && config.smokeIconRatio
-        ? Math.max(
-            min * AGENT_TOKEN_SCALE * config.smokeIconRatio * scale,
-            min * 0.012,
-          )
-        : Math.max(meter(config.radiusMeters ?? 4.5), min * 0.012)
+    const r = metrics.radius
     ctx.beginPath()
     ctx.arc(ax, ay, r, 0, Math.PI * 2)
     ctx.globalAlpha = config.shape === 'zone' ? 0.14 : 0.3
@@ -292,16 +286,8 @@ async function drawTacticalProjection(
   }
 
   if (config.shape === 'wall') {
-    const lengthScale = clamp(token.scaleMultiplier ?? 1, 0.3, 12)
-    const widthScale = clamp(token.widthMultiplier ?? 1, 0.2, 15)
-    const length = Math.max(
-      metersToPixels(config.lengthMeters ?? 9, size, mapScale) * lengthScale,
-      min * 0.025,
-    )
-    const thickness = Math.max(
-      metersToPixels(config.widthMeters ?? 0.9, size, mapScale) * widthScale,
-      min * 0.012,
-    )
+    const length = metrics.length
+    const thickness = metrics.width
     ctx.save()
     ctx.translate(ax, ay)
     ctx.rotate(rotation)
@@ -325,8 +311,8 @@ async function drawTacticalProjection(
   }
 
   if (config.shape === 'cone') {
-    const length = Math.max(meter(config.lengthMeters ?? 12), min * 0.03)
-    const half = (clamp(config.angleDeg ?? 56, 6, 120) * Math.PI) / 360
+    const length = metrics.length
+    const half = (metrics.angleDeg * Math.PI) / 360
     ctx.save()
     ctx.translate(ax, ay)
     ctx.rotate(rotation)
@@ -352,7 +338,7 @@ async function drawTacticalProjection(
     return
   }
 
-  const ring = meter(config.ringMeters ?? 0)
+  const ring = metrics.ring
   const nodeR = Math.min(
     Math.max(min * ABILITY_NODE_SCALE, 6),
     min * AGENT_TOKEN_SCALE * 0.9,

@@ -28,6 +28,7 @@ function contentWith(tokens: BoardToken[], rotated = false): BoardContent {
     ],
     activeStepIndex: 0,
     rotated,
+    mode: 'strict',
   }
 }
 

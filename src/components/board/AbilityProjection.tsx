@@ -1,10 +1,8 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { BoardToken } from '../../types/board'
 import type { MapScale } from '../../lib/valorantMaps'
-import {
-  metersToPixels,
-  type AbilityShapeConfig,
-} from '../../content/abilityShapes'
+import type { AbilityShapeConfig } from '../../content/abilityShapes'
+import { measureAbility } from '../../content/abilityGeometry'
 import {
   ABILITY_ICON_SCALE,
   ABILITY_NODE_SCALE,
@@ -78,13 +76,15 @@ export default function AbilityProjection({
   const ax = (token.xPercent ?? token.pos.x) * size.x
   const ay = (token.yPercent ?? token.pos.y) * size.y
   const rotation = token.rotationDeg ?? token.rotation ?? 0
-  const scale = clamp(token.scaleMultiplier ?? 1, 0.3, 6)
   const color = token.color
   const iconUrl = token.displayIcon ?? token.image
   const iconClipId = `proj-icon-${token.id}`
   const handleR = Math.max(minDim * 0.008, 4.5)
   const outlineWidth = Math.max(minDim * 0.0025, 1.5)
-  const meter = (value: number) => metersToPixels(value, size, mapScale) * scale
+  const metrics = measureAbility(config, size, mapScale, {
+    scaleMultiplier: token.scaleMultiplier,
+    widthMultiplier: token.widthMultiplier,
+  })
 
   const iconR = Math.min(
     clamp(minDim * ABILITY_ICON_SCALE, 6, 22),
@@ -159,13 +159,7 @@ export default function AbilityProjection({
   let hit: React.ReactNode
 
   if (config.shape === 'smoke' || config.shape === 'zone') {
-    const r =
-      config.shape === 'smoke' && config.smokeIconRatio
-        ? Math.max(
-            minDim * AGENT_TOKEN_SCALE * config.smokeIconRatio * scale,
-            minDim * 0.012,
-          )
-        : Math.max(meter(config.radiusMeters ?? 4.5), minDim * 0.012)
+    const r = metrics.radius
     const dashed = config.shape === 'zone'
     body = (
       <circle
@@ -206,16 +200,8 @@ export default function AbilityProjection({
       </g>
     )
   } else if (config.shape === 'wall') {
-    const lengthScale = clamp(token.scaleMultiplier ?? 1, 0.3, 12)
-    const widthScale = clamp(token.widthMultiplier ?? 1, 0.2, 15)
-    const length = Math.max(
-      metersToPixels(config.lengthMeters ?? 9, size, mapScale) * lengthScale,
-      minDim * 0.025,
-    )
-    const thickness = Math.max(
-      metersToPixels(config.widthMeters ?? 0.9, size, mapScale) * widthScale,
-      minDim * 0.012,
-    )
+    const length = metrics.length
+    const thickness = metrics.width
     body = (
       <g transform={`rotate(${rotation})`}>
         <rect
@@ -269,8 +255,8 @@ export default function AbilityProjection({
       </g>
     )
   } else if (config.shape === 'cone') {
-    const length = Math.max(meter(config.lengthMeters ?? 12), minDim * 0.03)
-    const angle = config.angleDeg ?? 56
+    const length = metrics.length
+    const angle = metrics.angleDeg
     body = (
       <g transform={`rotate(${rotation})`}>
         <path
@@ -308,7 +294,7 @@ export default function AbilityProjection({
       </g>
     )
   } else {
-    const ring = meter(config.ringMeters ?? 0)
+    const ring = metrics.ring
     const nodeR = Math.min(
       Math.max(minDim * ABILITY_NODE_SCALE, 6),
       minDim * AGENT_TOKEN_SCALE * 0.9,

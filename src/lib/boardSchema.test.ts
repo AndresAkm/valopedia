@@ -28,6 +28,7 @@ function contentWith(tokens: unknown[]): BoardContent {
     ],
     activeStepIndex: 0,
     rotated: false,
+    mode: 'strict',
   }
 }
 

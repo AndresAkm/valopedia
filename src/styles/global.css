@@ -4774,3 +4774,52 @@ main {
 [data-route-focus]:focus {
   outline: none;
 }
+
+.boardpage__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.boardpage__modalbackdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 14, 17, 0.72);
+  border: 0;
+}
+
+.boardpage__modaldialog {
+  position: relative;
+  width: min(100%, 32rem);
+  padding: 1.25rem;
+  background: #14181d;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.8rem;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+}
+
+.boardpage__modaltitle {
+  margin: 0 0 0.6rem;
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.boardpage__modaltext {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.boardpage__modalactions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}

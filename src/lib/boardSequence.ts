@@ -1,5 +1,6 @@
 import type {
   BoardContent,
+  BoardMode,
   BoardStroke,
   BoardToken,
   StrategyStep,
@@ -81,7 +82,16 @@ export function cloneStep(
 }
 
 export function createEmptyContent(): BoardContent {
-  return { steps: [emptyStep()], activeStepIndex: 0, rotated: false }
+  return {
+    steps: [emptyStep()],
+    activeStepIndex: 0,
+    rotated: false,
+    mode: 'strict',
+  }
+}
+
+function normalizeMode(value: unknown): BoardMode {
+  return value === 'free' ? 'free' : 'strict'
 }
 
 function clampIndex(value: number, length: number) {
@@ -149,6 +159,7 @@ export function normalizeContent(value: unknown): BoardContent {
           steps,
           activeStepIndex,
           rotated: record.rotated === true,
+          mode: normalizeMode(record.mode),
         }
       }
     }
@@ -163,6 +174,7 @@ export function normalizeContent(value: unknown): BoardContent {
         ],
         activeStepIndex: 0,
         rotated: record.rotated === true,
+        mode: normalizeMode(record.mode),
       }
     }
   }

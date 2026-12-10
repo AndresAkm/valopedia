@@ -40,5 +40,6 @@ export const DRAW_COLORS = [
 export const STROKE_WIDTHS = [0.004, 0.0075, 0.012] as const
 
 export const MAX_AGENTS_PER_AGENT = 2
+export const MAX_AGENTS_PER_SIDE = 5
 export const MAX_AGENTS_TOTAL = 10
 export const MAX_SPIKES = 1

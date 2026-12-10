@@ -26,6 +26,12 @@ describe('getAbilityShapeConfig', () => {
   it('cae a marcador para combinaciones desconocidas', () => {
     expect(getAbilityShapeConfig('AgenteInexistente', 'X').shape).toBe('marker')
   })
+
+  it('resuelve ratios relativos sobre la base de la categoría', () => {
+    const neonWall = getAbilityShapeConfig('Neon', 'E')
+    expect(neonWall.lengthMeters).toBeCloseTo(12)
+    expect(neonWall.widthMeters).toBeCloseTo(0.7)
+  })
 })
 
 describe('getAbilityShapeForToken', () => {
@@ -37,6 +43,17 @@ describe('getAbilityShapeForToken', () => {
 
   it('respeta abilityShape si no hay uuid conocido', () => {
     expect(getAbilityShapeForToken({ abilityShape: 'cone' }).shape).toBe('cone')
+  })
+
+  it('usa la base de la categoría para tokens sin overrides', () => {
+    const cone = getAbilityShapeForToken({ abilityShape: 'cone' })
+    expect(cone.lengthMeters).toBe(12)
+    expect(cone.angleDeg).toBe(56)
+  })
+
+  it('aplica los ratios de la habilidad conocida', () => {
+    const viperSmoke = getAbilityShapeForToken({ abilityUuid: 'viper:X' })
+    expect(viperSmoke.radiusMeters).toBeCloseTo(7)
   })
 })
 

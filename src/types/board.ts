@@ -12,6 +12,8 @@ export type TacticalShapeType = 'smoke' | 'wall' | 'zone' | 'cone' | 'marker'
 
 export type AbilitySlot = 'C' | 'Q' | 'E' | 'X'
 
+export type BoardMode = 'strict' | 'free'
+
 export type MarkerType =
   'spike' | 'caution' | 'watching' | 'support' | 'mark' | 'dead' | 'anchor'
 
@@ -71,6 +73,7 @@ export interface BoardContent {
   steps: StrategyStep[]
   activeStepIndex: number
   rotated: boolean
+  mode: BoardMode
 }
 
 export interface Board extends BoardContent {
