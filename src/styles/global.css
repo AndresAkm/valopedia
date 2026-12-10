@@ -4075,6 +4075,338 @@ main {
   border-color: var(--crimson);
 }
 
+/* Collaborative live room */
+.board__room {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.board__roombar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.board__roomtrigger,
+.board__roompill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.board__roomtrigger.is-unconfigured {
+  opacity: 0.65;
+}
+
+.board__roomdot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.board__roomdot.is-connected {
+  background: #4cd97b;
+  box-shadow: 0 0 8px rgba(76, 217, 123, 0.55);
+}
+
+.board__roomdot.is-connecting {
+  background: var(--brass);
+  animation: rec-pulse 1s ease-in-out infinite;
+}
+
+.board__roomdot.is-error {
+  background: var(--crimson);
+}
+
+.board__roomcode {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+}
+
+.board__roomcaret {
+  font-size: 0.7rem;
+  color: var(--brass);
+}
+
+.board__avatars {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 0.15rem;
+}
+
+.board__avatar {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin-left: -0.35rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--member-color, var(--steel));
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  cursor: default;
+}
+
+.board__avatar:first-child {
+  margin-left: 0;
+}
+
+.board__avatar.is-host {
+  box-shadow: 0 0 0 1px var(--brass);
+}
+
+.board__avatar--more {
+  color: var(--paper);
+  background: var(--ink-3);
+  border-color: var(--line-strong);
+}
+
+.board__roompopover {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 30;
+  width: min(21rem, calc(100vw - 1.5rem));
+  padding: 0.85rem;
+  background: rgba(12, 14, 17, 0.98);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.45rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.board__roomnotice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--paper-dim);
+}
+
+.board__roomnotice strong {
+  color: var(--brass);
+  font-size: 0.82rem;
+}
+
+.board__roomnotice code {
+  padding: 0.05rem 0.25rem;
+  font-size: 0.7rem;
+  color: var(--paper);
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+}
+
+.board__roompanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.board__roomhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.board__roomtitle {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  color: var(--paper);
+}
+
+.board__roomstatus {
+  padding: 0.16rem 0.45rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.board__roomstatus.is-connected {
+  color: #4cd97b;
+  border-color: rgba(76, 217, 123, 0.4);
+}
+
+.board__roomstatus.is-connecting {
+  color: var(--brass);
+  border-color: rgba(185, 139, 78, 0.4);
+}
+
+.board__roomstatus.is-error {
+  color: #ff6b6b;
+  border-color: rgba(178, 58, 54, 0.55);
+}
+
+.board__roomerror {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.72rem;
+  color: #ff8a8f;
+  background: rgba(178, 58, 54, 0.16);
+  border: 1px solid rgba(178, 58, 54, 0.4);
+}
+
+.board__roomtoggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--paper-dim);
+  cursor: pointer;
+}
+
+.board__roomtoggle input {
+  accent-color: var(--brass);
+}
+
+.board__roomsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.board__roomlabel {
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.board__roominput,
+.board__roomprofile input,
+.board__roomjoin input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.38rem 0.55rem;
+  font-size: 0.78rem;
+  color: var(--paper);
+  background: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.3rem;
+}
+
+.board__roomprofile,
+.board__roomjoin {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.board__roomprofile input,
+.board__roomjoin input {
+  flex: 1;
+}
+
+.board__roomcolors {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.board__roomcolor {
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  background: var(--swatch);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.board__roomcolor:hover {
+  transform: scale(1.1);
+}
+
+.board__roomcolor.is-active {
+  border-color: var(--paper);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.board__roomcreate {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--brass);
+  border: 1px solid var(--brass);
+  border-radius: 0.3rem;
+  transition: background-color 0.15s ease;
+}
+
+.board__roomcreate:hover:not(:disabled) {
+  background: #c99a56;
+}
+
+.board__roomcreate:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.board__roommembers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 9rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.board__roommember {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.4rem;
+  font-size: 0.74rem;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+}
+
+.board__roommember-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+}
+
+.board__roommember-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--paper);
+}
+
+.board__roommember-meta {
+  flex: none;
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+
+.board__roomfooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
 @media (max-width: 980px) {
   .nav__tag {
     display: none;

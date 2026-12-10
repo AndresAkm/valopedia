@@ -104,6 +104,7 @@ type Action =
   | { type: 'redo' }
   | { type: 'reset' }
   | { type: 'load'; content: BoardContent }
+  | { type: 'remote'; content: BoardContent }
 
 type State = {
   present: BoardContent
@@ -169,6 +170,12 @@ function reducer(state: State, action: Action): State {
         present: action.content,
         past: [],
         future: [],
+        gesture: null,
+      }
+    case 'remote':
+      return {
+        ...state,
+        present: action.content,
         gesture: null,
       }
   }
@@ -366,6 +373,10 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     (content: BoardContent) => dispatch({ type: 'load', content }),
     [],
   )
+  const applyRemote = useCallback(
+    (content: BoardContent) => dispatch({ type: 'remote', content }),
+    [],
+  )
 
   const active =
     state.present.steps[
@@ -373,11 +384,13 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     ]
 
   return {
+    content: state.present,
     tokens: active ? tokensOf(active) : [],
     strokes: active ? active.drawings : [],
     steps: state.present.steps,
     activeStepIndex: state.present.activeStepIndex,
     rotated: state.present.rotated,
+    isGesturing: state.gesture !== null,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
     addToken,
@@ -402,5 +415,6 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     endGesture,
     reset,
     load,
+    applyRemote,
   }
 }

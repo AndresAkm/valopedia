@@ -30,6 +30,8 @@ import { useAgentAbilities } from '../../hooks/useAgentAbilities'
 import { useMapScale } from '../../hooks/useMapScale'
 import type { AgentAbility } from '../../lib/valorantApi'
 import type { Agent } from '../../types/valorant'
+import type { RemoteCursor, RemoteDragPreview } from '../../types/room'
+import type { DragPreviewInput } from '../../hooks/useBoardSync'
 import { isRepeatableMarker, type MarkerPreset } from '../../content/markers'
 import AbilityProjection from './AbilityProjection'
 import MarkerGlyph from './MarkerGlyph'
@@ -167,6 +169,11 @@ type Props = {
   activeStepIndex: number
   playing: boolean
   locked?: boolean
+  remoteCursors?: RemoteCursor[]
+  remotePreviews?: Record<string, RemoteDragPreview>
+  onCursorMove?: (pos: Vec2 | null) => void
+  onDragPreview?: (preview: DragPreviewInput) => void
+  onDragPreviewEnd?: (tokenId: string) => void
 }
 
 export default function BoardCanvas({
@@ -196,11 +203,17 @@ export default function BoardCanvas({
   activeStepIndex,
   playing,
   locked = false,
+  remoteCursors,
+  remotePreviews,
+  onCursorMove,
+  onDragPreview,
+  onDragPreviewEnd,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState<Point | null>(null)
   const [view, setView] = useState<View>({ zoom: 1, pan: { x: 0, y: 0 } })
   const [panning, setPanning] = useState(false)
+  const [gesturing, setGesturing] = useState(false)
   const [draft, setDraft] = useState<BoardStroke | null>(null)
   const draftRef = useRef<BoardStroke | null>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -389,6 +402,7 @@ export default function BoardCanvas({
     if (!svg) return
     svg.setPointerCapture(event.pointerId)
     gesturingRef.current = true
+    setGesturing(true)
     cancelTransitionAnimation()
     onSelectToken(token.id)
     onBeginGesture()
@@ -423,6 +437,7 @@ export default function BoardCanvas({
     event.preventDefault()
     svg.setPointerCapture(event.pointerId)
     gesturingRef.current = true
+    setGesturing(true)
     cancelTransitionAnimation()
     onSelectToken(token.id)
     onBeginGesture()
@@ -554,6 +569,10 @@ export default function BoardCanvas({
   }
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    if (size && !locked && onCursorMove) {
+      onCursorMove(normalize(clientToMap(event.clientX, event.clientY)))
+    }
+
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
 
@@ -572,10 +591,12 @@ export default function BoardCanvas({
     if (drag.mode === 'token') {
       if (!size) return
       const map = clientToMap(event.clientX, event.clientY)
-      onMoveToken(drag.id, {
+      const nextPos = {
         x: clamp((map.x + drag.offset.x) / size.x, 0.02, 0.98),
         y: clamp((map.y + drag.offset.y) / size.y, 0.02, 0.98),
-      })
+      }
+      onMoveToken(drag.id, nextPos)
+      onDragPreview?.({ tokenId: drag.id, x: nextPos.x, y: nextPos.y })
       return
     }
 
@@ -583,20 +604,22 @@ export default function BoardCanvas({
       const map = clientToMap(event.clientX, event.clientY)
       const angle = Math.atan2(map.y - drag.center.y, map.x - drag.center.x)
       const delta = ((angle - drag.startAngle) * 180) / Math.PI
-      onUpdateToken(drag.id, { rotationDeg: drag.startRotation + delta })
+      const rotationDeg = drag.startRotation + delta
+      onUpdateToken(drag.id, { rotationDeg })
+      onDragPreview?.({ tokenId: drag.id, rotationDeg })
       return
     }
 
     if (drag.mode === 'scale') {
       const map = clientToMap(event.clientX, event.clientY)
       const distance = Math.hypot(map.x - drag.center.x, map.y - drag.center.y)
-      onUpdateToken(drag.id, {
-        scaleMultiplier: clamp(
-          drag.startScale * (distance / drag.startDistance),
-          0.3,
-          6,
-        ),
-      })
+      const scaleMultiplier = clamp(
+        drag.startScale * (distance / drag.startDistance),
+        0.3,
+        6,
+      )
+      onUpdateToken(drag.id, { scaleMultiplier })
+      onDragPreview?.({ tokenId: drag.id, scaleMultiplier })
       return
     }
 
@@ -606,9 +629,15 @@ export default function BoardCanvas({
       const dy = map.y - drag.center.y
       const distance = Math.hypot(dx, dy)
       const angle = (Math.atan2(dy, dx) * 180) / Math.PI
+      const scaleMultiplier = clamp((distance * 2) / drag.baseLength, 0.3, 6)
       onUpdateToken(drag.id, {
         rotationDeg: angle,
-        scaleMultiplier: clamp((distance * 2) / drag.baseLength, 0.3, 6),
+        scaleMultiplier,
+      })
+      onDragPreview?.({
+        tokenId: drag.id,
+        rotationDeg: angle,
+        scaleMultiplier,
       })
       return
     }
@@ -619,13 +648,13 @@ export default function BoardCanvas({
         Math.hypot(map.x - drag.center.x, map.y - drag.center.y),
         1,
       )
-      onUpdateToken(drag.id, {
-        widthMultiplier: clamp(
-          drag.startWidth * (distance / drag.startDistance),
-          0.2,
-          6,
-        ),
-      })
+      const widthMultiplier = clamp(
+        drag.startWidth * (distance / drag.startDistance),
+        0.2,
+        6,
+      )
+      onUpdateToken(drag.id, { widthMultiplier })
+      onDragPreview?.({ tokenId: drag.id, widthMultiplier })
       return
     }
 
@@ -663,9 +692,11 @@ export default function BoardCanvas({
       drag.mode === 'token' ||
       drag.mode === 'rotate' ||
       drag.mode === 'scale' ||
-      drag.mode === 'wall-end'
+      drag.mode === 'wall-end' ||
+      drag.mode === 'wall-width'
     ) {
       onEndGesture()
+      onDragPreviewEnd?.(drag.id)
     }
 
     if (drag.mode === 'draw') {
@@ -688,6 +719,7 @@ export default function BoardCanvas({
     const wasGesturing = gesturingRef.current
     dragRef.current = null
     gesturingRef.current = false
+    setGesturing(false)
     setPanning(false)
     try {
       svgRef.current?.releasePointerCapture(event.pointerId)
@@ -872,7 +904,33 @@ export default function BoardCanvas({
     )
   }
 
-  const renderedTokens: AnimatedToken[] = transition ?? tokens
+  const baseTokens: AnimatedToken[] = transition ?? tokens
+  const renderedTokens: AnimatedToken[] =
+    !transition && !gesturing && !locked && remotePreviews
+      ? baseTokens.map((token) => {
+          const preview = remotePreviews[token.id]
+          if (!preview || preview.stepIndex !== activeStepIndex) return token
+          const nextX = preview.x ?? token.pos.x
+          const nextY = preview.y ?? token.pos.y
+          const nextRot =
+            preview.rotationDeg ?? token.rotationDeg ?? token.rotation
+          return {
+            ...token,
+            pos: { x: nextX, y: nextY },
+            xPercent: preview.x !== undefined ? preview.x : token.xPercent,
+            yPercent: preview.y !== undefined ? preview.y : token.yPercent,
+            rotation: nextRot,
+            rotationDeg: nextRot,
+            scaleMultiplier: preview.scaleMultiplier ?? token.scaleMultiplier,
+            widthMultiplier: preview.widthMultiplier ?? token.widthMultiplier,
+          }
+        })
+      : baseTokens
+  const visibleCursors =
+    !locked && remoteCursors
+      ? remoteCursors.filter((cursor) => cursor.stepIndex === activeStepIndex)
+      : []
+  const cursorScale = size ? (Math.min(size.x, size.y) * 0.0011) / view.zoom : 1
   const dockVisible = selectedAgent !== null
 
   return (
@@ -893,7 +951,10 @@ export default function BoardCanvas({
           onPointerMove={handlePointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          onPointerLeave={endDrag}
+          onPointerLeave={(event) => {
+            onCursorMove?.(null)
+            endDrag(event)
+          }}
           onDragOver={(event) => event.preventDefault()}
           onDrop={handleDrop}
         >
@@ -1042,6 +1103,47 @@ export default function BoardCanvas({
                   </g>
                 )
               })}
+
+            {visibleCursors.map((cursor) => {
+              const cx = cursor.x * size.x
+              const cy = cursor.y * size.y
+              return (
+                <g
+                  key={cursor.id}
+                  transform={`translate(${cx} ${cy}) scale(${cursorScale})`}
+                  pointerEvents="none"
+                >
+                  <path
+                    d="M0 0 L0 18 L5 14 L9 22 L12 20 L8 12 L14 12 Z"
+                    fill={cursor.color}
+                    stroke="#0c0e11"
+                    strokeWidth={1.6}
+                    strokeLinejoin="round"
+                  />
+                  <g transform="translate(13 15)">
+                    <rect
+                      x={0}
+                      y={0}
+                      width={Math.max(44, cursor.name.length * 7.2 + 12)}
+                      height={18}
+                      rx={4}
+                      fill={cursor.color}
+                      stroke="#0c0e11"
+                      strokeWidth={1.2}
+                    />
+                    <text
+                      x={6}
+                      y={12.5}
+                      fontSize={11}
+                      fontWeight={700}
+                      fill="#0c0e11"
+                    >
+                      {cursor.name}
+                    </text>
+                  </g>
+                </g>
+              )
+            })}
           </g>
         </svg>
       ) : (

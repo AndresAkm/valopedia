@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Agent, Role } from '../types/valorant'
 import type { BoardTool, Vec2 } from '../types/board'
@@ -25,6 +25,7 @@ import { createId } from '../lib/id'
 import { prefetchIcon } from '../lib/iconCache'
 import type { AgentAbility } from '../lib/valorantApi'
 import { useBoardHistory } from '../hooks/useBoardHistory'
+import { useBoardSync } from '../hooks/useBoardSync'
 import { loadBoard, saveBoard } from '../lib/boardStorage'
 import {
   buildBoardJson,
@@ -37,6 +38,7 @@ import {
 } from '../lib/exportBoard'
 import BoardCanvas, { type PlaceTarget } from './board/BoardCanvas'
 import MarkerGlyph from './board/MarkerGlyph'
+import RoomControl from './board/RoomControl'
 import SequencePanel from './board/SequencePanel'
 import SkipLink from './SkipLink'
 
@@ -96,7 +98,13 @@ export default function BoardPage() {
     () => maps.filter((map) => getCenitalImage(map.name)),
     [],
   )
+  const availableMapNames = useMemo(
+    () => available.map((map) => map.name),
+    [available],
+  )
   const [selectedMap, setSelectedMap] = useState(available[0]?.name ?? '')
+  const selectedMapRef = useRef(selectedMap)
+  const skipMapLoadRef = useRef<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [agentRole, setAgentRole] = useState<Role | 'Todos'>('Todos')
   const [tool, setTool] = useState<BoardTool>('select')
@@ -123,11 +131,13 @@ export default function BoardPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const {
+    content,
     tokens,
     strokes,
     steps,
     activeStepIndex,
     rotated,
+    isGesturing,
     canUndo,
     canRedo,
     addToken,
@@ -151,7 +161,44 @@ export default function BoardPage() {
     beginGesture,
     endGesture,
     load,
+    applyRemote,
   } = useBoardHistory()
+
+  useEffect(() => {
+    selectedMapRef.current = selectedMap
+  }, [selectedMap])
+
+  const handleApplyRemoteState = useCallback(
+    (
+      nextMapId: string | null,
+      nextContent: typeof content,
+      options: { isSnapshot: boolean; fromHost: boolean },
+    ) => {
+      if (nextMapId && nextMapId !== selectedMapRef.current) {
+        skipMapLoadRef.current = nextMapId
+        setSelectedMap(nextMapId)
+        setHydratedMap(nextMapId)
+      }
+      if (options.isSnapshot) {
+        load(nextContent)
+      } else {
+        applyRemote(nextContent)
+      }
+      setSelectedId(null)
+    },
+    [applyRemote, load],
+  )
+
+  const sync = useBoardSync({
+    mapId: selectedMap,
+    availableMaps: availableMapNames,
+    content,
+    isGesturing,
+    recording,
+    onApplyRemoteState: handleApplyRemoteState,
+    onFollowHostStep: setActiveStep,
+    onNotice: setNotice,
+  })
 
   const current =
     available.find((map) => map.name === selectedMap) ?? available[0]
@@ -172,6 +219,12 @@ export default function BoardPage() {
   }, [])
 
   useEffect(() => {
+    if (skipMapLoadRef.current === selectedMap) {
+      skipMapLoadRef.current = null
+      setHydratedMap(selectedMap)
+      setSelectedId(null)
+      return
+    }
     load(loadBoard(selectedMap))
     setHydratedMap(selectedMap)
     setSelectedId(null)
@@ -179,6 +232,7 @@ export default function BoardPage() {
 
   useEffect(() => {
     if (hydratedMap !== selectedMap) return
+    if (sync.status !== 'idle' && !sync.isHost) return
     const timer = window.setTimeout(() => {
       const saved = saveBoard(selectedMap, {
         steps,
@@ -195,7 +249,15 @@ export default function BoardPage() {
       }
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [steps, activeStepIndex, rotated, selectedMap, hydratedMap])
+  }, [
+    steps,
+    activeStepIndex,
+    rotated,
+    selectedMap,
+    hydratedMap,
+    sync.status,
+    sync.isHost,
+  ])
 
   useEffect(() => {
     if (selectedId && !tokens.some((token) => token.id === selectedId)) {
@@ -458,7 +520,9 @@ export default function BoardPage() {
   function changeMap(name: string) {
     setMapPickerOpen(false)
     if (name === selectedMap) return
-    saveBoard(selectedMap, { steps, activeStepIndex, rotated })
+    if (sync.status === 'idle' || sync.isHost) {
+      saveBoard(selectedMap, { steps, activeStepIndex, rotated })
+    }
     setSelectedMap(name)
     setPlacing(null)
   }
@@ -643,6 +707,25 @@ export default function BoardPage() {
           </div>
         </div>
         <div className="boardpage__actions">
+          <RoomControl
+            configured={sync.configured}
+            clientId={sync.clientId}
+            roomCode={sync.roomCode}
+            shareUrl={sync.shareUrl}
+            status={sync.status}
+            errorMessage={sync.errorMessage}
+            profile={sync.profile}
+            members={sync.members}
+            isHost={sync.isHost}
+            followHost={sync.followHost}
+            disabled={recording}
+            onToggleFollowHost={sync.setFollowHost}
+            onCreateRoom={sync.createRoom}
+            onJoinRoom={sync.joinRoom}
+            onLeaveRoom={sync.leaveRoom}
+            onUpdateProfile={sync.updateProfile}
+            onNotice={setNotice}
+          />
           <button
             type="button"
             className="boardpage__btn boardpage__btn--icon"
@@ -1000,6 +1083,11 @@ export default function BoardPage() {
           activeStepIndex={activeStepIndex}
           playing={playing}
           locked={recording}
+          remoteCursors={sync.remoteCursors}
+          remotePreviews={sync.remotePreviews}
+          onCursorMove={sync.emitCursor}
+          onDragPreview={sync.emitDragPreview}
+          onDragPreviewEnd={sync.emitDragPreviewEnd}
         />
 
         <aside
