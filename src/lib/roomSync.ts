@@ -17,6 +17,14 @@ export const ROOM_CURSOR_COLORS = [
   '#ff8a5c',
 ] as const
 
+export function roundCoord(value: number): number {
+  return Math.round(value * 10000) / 10000
+}
+
+export function roundAngle(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
 export function generateRoomCode(length = CODE_LENGTH): string {
   let code = ''
   const bytes =

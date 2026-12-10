@@ -62,6 +62,10 @@ export interface DragPreviewBroadcastPayload {
   rotationDeg?: number
   scaleMultiplier?: number
   widthMultiplier?: number
+  cx?: number
+  cy?: number
+  name?: string
+  color?: string
 }
 
 export interface BoardStateBroadcastPayload {

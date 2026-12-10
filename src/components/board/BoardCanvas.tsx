@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -31,10 +32,14 @@ import { useMapScale } from '../../hooks/useMapScale'
 import type { AgentAbility } from '../../lib/valorantApi'
 import type { Agent } from '../../types/valorant'
 import type { RemoteCursor, RemoteDragPreview } from '../../types/room'
-import type { DragPreviewInput } from '../../hooks/useBoardSync'
+import type {
+  DragPreviewInput,
+  EphemeralSubscribe,
+} from '../../hooks/useBoardSync'
 import { isRepeatableMarker, type MarkerPreset } from '../../content/markers'
 import AbilityProjection from './AbilityProjection'
 import MarkerGlyph from './MarkerGlyph'
+import RemoteCursorsLayer from './RemoteCursorsLayer'
 import {
   easeInOutCubic,
   interpolateTokens,
@@ -142,6 +147,51 @@ function strokeHit(
   return false
 }
 
+function lerpAngleDeg(current: number, target: number, alpha: number): number {
+  const delta = ((target - current + 540) % 360) - 180
+  return Math.abs(delta) < 0.2 ? target : current + delta * alpha
+}
+
+function renderStrokeNode(stroke: BoardStroke, size: Point, isDraft: boolean) {
+  const sw = stroke.width * Math.min(size.x, size.y)
+  const arrow =
+    stroke.tool === 'arrow' ? getArrowGeometry(stroke.points, size, sw) : null
+  const linePoints = stroke.points.map((p) => ({
+    x: p.x * size.x,
+    y: p.y * size.y,
+  }))
+  if (arrow) linePoints[linePoints.length - 1] = arrow.shaftEnd
+  const pts = linePoints.map((p) => `${p.x},${p.y}`).join(' ')
+  return (
+    <g key={stroke.id} opacity={isDraft ? 0.8 : 1}>
+      <polyline
+        points={pts}
+        fill="none"
+        stroke={stroke.color}
+        strokeWidth={sw}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {arrow && (
+        <polygon
+          points={arrow.head.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill={stroke.color}
+        />
+      )}
+    </g>
+  )
+}
+
+const ConfirmedStrokesLayer = memo(function ConfirmedStrokesLayer({
+  strokes,
+  size,
+}: {
+  strokes: BoardStroke[]
+  size: Point
+}) {
+  return <>{strokes.map((stroke) => renderStrokeNode(stroke, size, false))}</>
+})
+
 type Props = {
   imageUrl: string
   mapName: string
@@ -169,8 +219,10 @@ type Props = {
   activeStepIndex: number
   playing: boolean
   locked?: boolean
-  remoteCursors?: RemoteCursor[]
-  remotePreviews?: Record<string, RemoteDragPreview>
+  subscribeCursors?: EphemeralSubscribe
+  getCursors?: () => Record<string, RemoteCursor>
+  subscribePreviews?: EphemeralSubscribe
+  getPreviews?: () => Record<string, RemoteDragPreview>
   onCursorMove?: (pos: Vec2 | null) => void
   onDragPreview?: (preview: DragPreviewInput) => void
   onDragPreviewEnd?: (tokenId: string) => void
@@ -203,8 +255,10 @@ export default function BoardCanvas({
   activeStepIndex,
   playing,
   locked = false,
-  remoteCursors,
-  remotePreviews,
+  subscribeCursors,
+  getCursors,
+  subscribePreviews,
+  getPreviews,
   onCursorMove,
   onDragPreview,
   onDragPreviewEnd,
@@ -215,8 +269,14 @@ export default function BoardCanvas({
   const [panning, setPanning] = useState(false)
   const [gesturing, setGesturing] = useState(false)
   const [draft, setDraft] = useState<BoardStroke | null>(null)
+  const [remotePreviews, setRemotePreviews] = useState<
+    Record<string, RemoteDragPreview>
+  >({})
   const draftRef = useRef<BoardStroke | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const previewTargetsRef = useRef<Record<string, RemoteDragPreview>>({})
+  const previewCurrentRef = useRef<Record<string, RemoteDragPreview>>({})
+  const previewRafRef = useRef<number | null>(null)
 
   const [transition, setTransition] = useState<AnimatedToken[] | null>(null)
   const transitionRafRef = useRef<number | null>(null)
@@ -255,6 +315,149 @@ export default function BoardCanvas({
   useEffect(() => {
     playingRef.current = playing
   }, [playing])
+
+  useEffect(() => {
+    if (!subscribePreviews || !getPreviews || locked) {
+      previewTargetsRef.current = {}
+      previewCurrentRef.current = {}
+      setRemotePreviews((prev) => (Object.keys(prev).length === 0 ? prev : {}))
+      if (previewRafRef.current !== null) {
+        cancelAnimationFrame(previewRafRef.current)
+        previewRafRef.current = null
+      }
+      return
+    }
+
+    let lastTime = performance.now()
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000))
+      lastTime = now
+      const alpha = 1 - Math.exp(-26 * dt)
+      const targets = previewTargetsRef.current
+      const current = previewCurrentRef.current
+      const nextSnapshot: Record<string, RemoteDragPreview> = {}
+      let needsMore = false
+
+      for (const [tokenId, target] of Object.entries(targets)) {
+        const cur = current[tokenId]
+        if (!cur) {
+          nextSnapshot[tokenId] = target
+          continue
+        }
+
+        const next: RemoteDragPreview = { ...target }
+        if (target.x !== undefined) {
+          const cx = cur.x ?? target.x
+          const dx = target.x - cx
+          if (Math.abs(dx) < 0.0005) next.x = target.x
+          else {
+            next.x = cx + dx * alpha
+            needsMore = true
+          }
+        }
+        if (target.y !== undefined) {
+          const cy = cur.y ?? target.y
+          const dy = target.y - cy
+          if (Math.abs(dy) < 0.0005) next.y = target.y
+          else {
+            next.y = cy + dy * alpha
+            needsMore = true
+          }
+        }
+        if (target.rotationDeg !== undefined) {
+          const cr = cur.rotationDeg ?? target.rotationDeg
+          const nr = lerpAngleDeg(cr, target.rotationDeg, alpha)
+          next.rotationDeg = nr
+          if (nr !== target.rotationDeg) needsMore = true
+        }
+        if (target.scaleMultiplier !== undefined) {
+          const cs = cur.scaleMultiplier ?? target.scaleMultiplier
+          const ds = target.scaleMultiplier - cs
+          if (Math.abs(ds) < 0.002)
+            next.scaleMultiplier = target.scaleMultiplier
+          else {
+            next.scaleMultiplier = cs + ds * alpha
+            needsMore = true
+          }
+        }
+        if (target.widthMultiplier !== undefined) {
+          const cw = cur.widthMultiplier ?? target.widthMultiplier
+          const dw = target.widthMultiplier - cw
+          if (Math.abs(dw) < 0.002)
+            next.widthMultiplier = target.widthMultiplier
+          else {
+            next.widthMultiplier = cw + dw * alpha
+            needsMore = true
+          }
+        }
+        nextSnapshot[tokenId] = next
+      }
+
+      previewCurrentRef.current = nextSnapshot
+      setRemotePreviews(nextSnapshot)
+
+      if (needsMore) {
+        previewRafRef.current = requestAnimationFrame(tick)
+      } else {
+        previewRafRef.current = null
+      }
+    }
+
+    const syncPreviews = () => {
+      const raw = getPreviews()
+      const filtered: Record<string, RemoteDragPreview> = {}
+      for (const [tokenId, preview] of Object.entries(raw)) {
+        if (preview.stepIndex === activeStepIndex) {
+          filtered[tokenId] = preview
+        }
+      }
+      previewTargetsRef.current = filtered
+
+      const nextCurrent: Record<string, RemoteDragPreview> = {}
+      let hasTargets = false
+      for (const [tokenId, target] of Object.entries(filtered)) {
+        hasTargets = true
+        const existing = previewCurrentRef.current[tokenId]
+        nextCurrent[tokenId] = existing
+          ? {
+              ...existing,
+              senderId: target.senderId,
+              stepIndex: target.stepIndex,
+              updatedAt: target.updatedAt,
+            }
+          : target
+      }
+      previewCurrentRef.current = nextCurrent
+
+      if (!hasTargets) {
+        if (previewRafRef.current !== null) {
+          cancelAnimationFrame(previewRafRef.current)
+          previewRafRef.current = null
+        }
+        setRemotePreviews((prev) =>
+          Object.keys(prev).length === 0 ? prev : {},
+        )
+        return
+      }
+
+      if (previewRafRef.current === null) {
+        lastTime = performance.now()
+        previewRafRef.current = requestAnimationFrame(tick)
+      }
+    }
+
+    syncPreviews()
+    const unsubscribe = subscribePreviews(syncPreviews)
+
+    return () => {
+      unsubscribe()
+      if (previewRafRef.current !== null) {
+        cancelAnimationFrame(previewRafRef.current)
+        previewRafRef.current = null
+      }
+    }
+  }, [activeStepIndex, getPreviews, locked, subscribePreviews])
 
   function cancelTransitionAnimation() {
     if (transitionRafRef.current !== null) {
@@ -569,11 +772,20 @@ export default function BoardCanvas({
   }
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
-    if (size && !locked && onCursorMove) {
+    const drag = dragRef.current
+    const isTokenGesture =
+      drag !== null &&
+      drag.pointerId === event.pointerId &&
+      (drag.mode === 'token' ||
+        drag.mode === 'rotate' ||
+        drag.mode === 'scale' ||
+        drag.mode === 'wall-end' ||
+        drag.mode === 'wall-width')
+
+    if (size && !locked && onCursorMove && !isTokenGesture) {
       onCursorMove(normalize(clientToMap(event.clientX, event.clientY)))
     }
 
-    const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
 
     if (drag.mode === 'pan') {
@@ -591,27 +803,41 @@ export default function BoardCanvas({
     if (drag.mode === 'token') {
       if (!size) return
       const map = clientToMap(event.clientX, event.clientY)
+      const cursor = normalize(map)
       const nextPos = {
         x: clamp((map.x + drag.offset.x) / size.x, 0.02, 0.98),
         y: clamp((map.y + drag.offset.y) / size.y, 0.02, 0.98),
       }
       onMoveToken(drag.id, nextPos)
-      onDragPreview?.({ tokenId: drag.id, x: nextPos.x, y: nextPos.y })
+      onDragPreview?.({
+        tokenId: drag.id,
+        x: nextPos.x,
+        y: nextPos.y,
+        cx: cursor.x,
+        cy: cursor.y,
+      })
       return
     }
 
     if (drag.mode === 'rotate') {
       const map = clientToMap(event.clientX, event.clientY)
+      const cursor = normalize(map)
       const angle = Math.atan2(map.y - drag.center.y, map.x - drag.center.x)
       const delta = ((angle - drag.startAngle) * 180) / Math.PI
       const rotationDeg = drag.startRotation + delta
       onUpdateToken(drag.id, { rotationDeg })
-      onDragPreview?.({ tokenId: drag.id, rotationDeg })
+      onDragPreview?.({
+        tokenId: drag.id,
+        rotationDeg,
+        cx: cursor.x,
+        cy: cursor.y,
+      })
       return
     }
 
     if (drag.mode === 'scale') {
       const map = clientToMap(event.clientX, event.clientY)
+      const cursor = normalize(map)
       const distance = Math.hypot(map.x - drag.center.x, map.y - drag.center.y)
       const scaleMultiplier = clamp(
         drag.startScale * (distance / drag.startDistance),
@@ -619,12 +845,18 @@ export default function BoardCanvas({
         6,
       )
       onUpdateToken(drag.id, { scaleMultiplier })
-      onDragPreview?.({ tokenId: drag.id, scaleMultiplier })
+      onDragPreview?.({
+        tokenId: drag.id,
+        scaleMultiplier,
+        cx: cursor.x,
+        cy: cursor.y,
+      })
       return
     }
 
     if (drag.mode === 'wall-end') {
       const map = clientToMap(event.clientX, event.clientY)
+      const cursor = normalize(map)
       const dx = map.x - drag.center.x
       const dy = map.y - drag.center.y
       const distance = Math.hypot(dx, dy)
@@ -638,12 +870,15 @@ export default function BoardCanvas({
         tokenId: drag.id,
         rotationDeg: angle,
         scaleMultiplier,
+        cx: cursor.x,
+        cy: cursor.y,
       })
       return
     }
 
     if (drag.mode === 'wall-width') {
       const map = clientToMap(event.clientX, event.clientY)
+      const cursor = normalize(map)
       const distance = Math.max(
         Math.hypot(map.x - drag.center.x, map.y - drag.center.y),
         1,
@@ -654,7 +889,12 @@ export default function BoardCanvas({
         6,
       )
       onUpdateToken(drag.id, { widthMultiplier })
-      onDragPreview?.({ tokenId: drag.id, widthMultiplier })
+      onDragPreview?.({
+        tokenId: drag.id,
+        widthMultiplier,
+        cx: cursor.x,
+        cy: cursor.y,
+      })
       return
     }
 
@@ -873,40 +1113,10 @@ export default function BoardCanvas({
     )
   }
 
-  function renderStroke(stroke: BoardStroke, isDraft: boolean) {
-    if (!size) return null
-    const sw = stroke.width * Math.min(size.x, size.y)
-    const arrow =
-      stroke.tool === 'arrow' ? getArrowGeometry(stroke.points, size, sw) : null
-    const linePoints = stroke.points.map((p) => ({
-      x: p.x * size.x,
-      y: p.y * size.y,
-    }))
-    if (arrow) linePoints[linePoints.length - 1] = arrow.shaftEnd
-    const pts = linePoints.map((p) => `${p.x},${p.y}`).join(' ')
-    return (
-      <g key={stroke.id} opacity={isDraft ? 0.8 : 1}>
-        <polyline
-          points={pts}
-          fill="none"
-          stroke={stroke.color}
-          strokeWidth={sw}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {arrow && (
-          <polygon
-            points={arrow.head.map((p) => `${p.x},${p.y}`).join(' ')}
-            fill={stroke.color}
-          />
-        )}
-      </g>
-    )
-  }
-
   const baseTokens: AnimatedToken[] = transition ?? tokens
+  const hasRemotePreviews = Object.keys(remotePreviews).length > 0
   const renderedTokens: AnimatedToken[] =
-    !transition && !gesturing && !locked && remotePreviews
+    !transition && !gesturing && !locked && hasRemotePreviews
       ? baseTokens.map((token) => {
           const preview = remotePreviews[token.id]
           if (!preview || preview.stepIndex !== activeStepIndex) return token
@@ -926,11 +1136,6 @@ export default function BoardCanvas({
           }
         })
       : baseTokens
-  const visibleCursors =
-    !locked && remoteCursors
-      ? remoteCursors.filter((cursor) => cursor.stepIndex === activeStepIndex)
-      : []
-  const cursorScale = size ? (Math.min(size.x, size.y) * 0.0011) / view.zoom : 1
   const dockVisible = selectedAgent !== null
 
   return (
@@ -977,8 +1182,8 @@ export default function BoardCanvas({
               />
             </g>
 
-            {strokes.map((stroke) => renderStroke(stroke, false))}
-            {draft && renderStroke(draft, true)}
+            <ConfirmedStrokesLayer strokes={strokes} size={size} />
+            {draft && renderStrokeNode(draft, size, true)}
 
             {renderedTokens
               .filter((token) => token.kind === 'ability')
@@ -1104,46 +1309,14 @@ export default function BoardCanvas({
                 )
               })}
 
-            {visibleCursors.map((cursor) => {
-              const cx = cursor.x * size.x
-              const cy = cursor.y * size.y
-              return (
-                <g
-                  key={cursor.id}
-                  transform={`translate(${cx} ${cy}) scale(${cursorScale})`}
-                  pointerEvents="none"
-                >
-                  <path
-                    d="M0 0 L0 18 L5 14 L9 22 L12 20 L8 12 L14 12 Z"
-                    fill={cursor.color}
-                    stroke="#0c0e11"
-                    strokeWidth={1.6}
-                    strokeLinejoin="round"
-                  />
-                  <g transform="translate(13 15)">
-                    <rect
-                      x={0}
-                      y={0}
-                      width={Math.max(44, cursor.name.length * 7.2 + 12)}
-                      height={18}
-                      rx={4}
-                      fill={cursor.color}
-                      stroke="#0c0e11"
-                      strokeWidth={1.2}
-                    />
-                    <text
-                      x={6}
-                      y={12.5}
-                      fontSize={11}
-                      fontWeight={700}
-                      fill="#0c0e11"
-                    >
-                      {cursor.name}
-                    </text>
-                  </g>
-                </g>
-              )
-            })}
+            <RemoteCursorsLayer
+              size={size}
+              zoom={view.zoom}
+              activeStepIndex={activeStepIndex}
+              locked={locked}
+              subscribeCursors={subscribeCursors}
+              getCursors={getCursors}
+            />
           </g>
         </svg>
       ) : (

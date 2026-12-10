@@ -5,6 +5,8 @@ import {
   parseRoomCode,
   readRoomFromLocation,
   resolveMembersWithRoles,
+  roundAngle,
+  roundCoord,
   throttle,
 } from './roomSync'
 import { isValidSupabaseConfig } from './supabase'
@@ -114,6 +116,11 @@ describe('roomSync', () => {
       ['u2', 'host'],
       ['u3', 'member'],
     ])
+  })
+
+  it('roundCoord y roundAngle compactan precisión numérica para Broadcast', () => {
+    expect(roundCoord(0.12345678)).toBe(0.1235)
+    expect(roundAngle(45.678)).toBe(45.7)
   })
 
   it('throttle limita frecuencia a 50ms y cancel limpia envíos pendientes', () => {

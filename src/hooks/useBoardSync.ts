@@ -25,14 +25,17 @@ import {
   parseRoomCode,
   readRoomFromLocation,
   resolveMembersWithRoles,
+  roundAngle,
+  roundCoord,
   saveRoomProfile,
   throttle,
   type ThrottledFn,
 } from '../lib/roomSync'
 
-const THROTTLE_MS = 50
+const THROTTLE_MS = 33
 const CURSOR_TTL_MS = 8000
 const PREVIEW_TTL_MS = 3000
+const DRAG_END_GRACE_MS = 120
 
 type PendingRemoteState = {
   mapId: string | null
@@ -44,7 +47,12 @@ type PendingRemoteState = {
 export type DragPreviewInput = Omit<
   RemoteDragPreview,
   'senderId' | 'stepIndex' | 'updatedAt'
->
+> & {
+  cx?: number
+  cy?: number
+}
+
+export type EphemeralSubscribe = (listener: () => void) => () => void
 
 type UseBoardSyncOptions = {
   mapId: string
@@ -122,12 +130,11 @@ export function useBoardSync({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [members, setMembers] = useState<RoomMember[]>([])
   const [followHost, setFollowHost] = useState(true)
-  const [remoteCursors, setRemoteCursors] = useState<
-    Record<string, RemoteCursor>
-  >({})
-  const [remotePreviews, setRemotePreviews] = useState<
-    Record<string, RemoteDragPreview>
-  >({})
+
+  const cursorsMapRef = useRef<Record<string, RemoteCursor>>({})
+  const cursorListenersRef = useRef<Set<() => void>>(new Set())
+  const previewsMapRef = useRef<Record<string, RemoteDragPreview>>({})
+  const previewListenersRef = useRef<Set<() => void>>(new Set())
 
   const channelRef = useRef<RealtimeChannel | null>(null)
   const isCreatorRef = useRef(false)
@@ -139,6 +146,12 @@ export function useBoardSync({
   const lastHostStepRef = useRef<number | null>(null)
   const prevFollowHostRef = useRef(followHost)
   const sentSnapshotToRef = useRef<Map<string, number>>(new Map())
+  const lastCursorSentRef = useRef<{
+    x: number
+    y: number
+    step: number
+  } | null>(null)
+  const dragEndTimersRef = useRef<Map<string, number>>(new Map())
 
   const profileRef = useRef(profile)
   const mapIdRef = useRef(mapId)
@@ -195,6 +208,48 @@ export function useBoardSync({
     status,
   ])
 
+  const commitCursorsMap = useCallback((next: Record<string, RemoteCursor>) => {
+    cursorsMapRef.current = next
+    for (const listener of cursorListenersRef.current) {
+      listener()
+    }
+  }, [])
+
+  const commitPreviewsMap = useCallback(
+    (next: Record<string, RemoteDragPreview>) => {
+      previewsMapRef.current = next
+      for (const listener of previewListenersRef.current) {
+        listener()
+      }
+    },
+    [],
+  )
+
+  const subscribeCursors = useCallback<EphemeralSubscribe>((listener) => {
+    cursorListenersRef.current.add(listener)
+    return () => {
+      cursorListenersRef.current.delete(listener)
+    }
+  }, [])
+
+  const getCursors = useCallback(() => cursorsMapRef.current, [])
+
+  const subscribePreviews = useCallback<EphemeralSubscribe>((listener) => {
+    previewListenersRef.current.add(listener)
+    return () => {
+      previewListenersRef.current.delete(listener)
+    }
+  }, [])
+
+  const getPreviews = useCallback(() => previewsMapRef.current, [])
+
+  const clearDragEndTimers = useCallback(() => {
+    for (const timer of dragEndTimersRef.current.values()) {
+      window.clearTimeout(timer)
+    }
+    dragEndTimersRef.current.clear()
+  }, [])
+
   const throttledCursorRef = useRef<ThrottledFn<[Vec2]> | null>(null)
   const throttledDragPreviewRef = useRef<ThrottledFn<
     [DragPreviewInput]
@@ -210,13 +265,20 @@ export function useBoardSync({
       ) {
         return
       }
+      const x = roundCoord(pos.x)
+      const y = roundCoord(pos.y)
+      const step = contentRef.current.activeStepIndex
+      const prev = lastCursorSentRef.current
+      if (prev && prev.x === x && prev.y === y && prev.step === step) return
+      lastCursorSentRef.current = { x, y, step }
+
       const payload: CursorBroadcastPayload = {
         senderId: clientId,
         name: profileRef.current.name,
         color: profileRef.current.color,
-        x: pos.x,
-        y: pos.y,
-        stepIndex: contentRef.current.activeStepIndex,
+        x,
+        y,
+        stepIndex: step,
       }
       void channel.send({
         type: 'broadcast',
@@ -238,11 +300,24 @@ export function useBoardSync({
         senderId: clientId,
         tokenId: preview.tokenId,
         stepIndex: contentRef.current.activeStepIndex,
-        x: preview.x,
-        y: preview.y,
-        rotationDeg: preview.rotationDeg,
-        scaleMultiplier: preview.scaleMultiplier,
-        widthMultiplier: preview.widthMultiplier,
+        x: preview.x !== undefined ? roundCoord(preview.x) : undefined,
+        y: preview.y !== undefined ? roundCoord(preview.y) : undefined,
+        rotationDeg:
+          preview.rotationDeg !== undefined
+            ? roundAngle(preview.rotationDeg)
+            : undefined,
+        scaleMultiplier:
+          preview.scaleMultiplier !== undefined
+            ? roundCoord(preview.scaleMultiplier)
+            : undefined,
+        widthMultiplier:
+          preview.widthMultiplier !== undefined
+            ? roundCoord(preview.widthMultiplier)
+            : undefined,
+        cx: preview.cx !== undefined ? roundCoord(preview.cx) : undefined,
+        cy: preview.cy !== undefined ? roundCoord(preview.cy) : undefined,
+        name: profileRef.current.name,
+        color: profileRef.current.color,
       }
       void channel.send({
         type: 'broadcast',
@@ -265,7 +340,9 @@ export function useBoardSync({
   const cleanupChannel = useCallback(() => {
     throttledCursorRef.current?.cancel()
     throttledDragPreviewRef.current?.cancel()
+    clearDragEndTimers()
     pendingRemoteRef.current = null
+    lastCursorSentRef.current = null
     sentSnapshotToRef.current.clear()
 
     const channel = channelRef.current
@@ -277,7 +354,7 @@ export function useBoardSync({
         void supabase.removeChannel(channel)
       }
     }
-  }, [])
+  }, [clearDragEndTimers])
 
   const sendRoomSnapshot = useCallback(
     (targetId?: string) => {
@@ -351,10 +428,10 @@ export function useBoardSync({
       if (options.isSnapshot) {
         awaitingInitialStateRef.current = false
       }
-      setRemotePreviews({})
+      commitPreviewsMap({})
       onApplyRemoteStateRef.current(validMap, finalContent, options)
     },
-    [],
+    [commitPreviewsMap],
   )
 
   const connectToRoom = useCallback(
@@ -397,8 +474,8 @@ export function useBoardSync({
       setStatus('connecting')
       setErrorMessage(null)
       setMembers([])
-      setRemoteCursors({})
-      setRemotePreviews({})
+      commitCursorsMap({})
+      commitPreviewsMap({})
       updateLocationRoomParam(code)
 
       const channel = supabase.channel(`valopedia:board:${code}`, {
@@ -426,20 +503,29 @@ export function useBoardSync({
           setMembers(nextMembers)
 
           const activeIds = new Set(nextMembers.map((m) => m.id))
-          setRemoteCursors((prev) => {
-            const next: Record<string, RemoteCursor> = {}
-            for (const [id, cursor] of Object.entries(prev)) {
-              if (activeIds.has(id)) next[id] = cursor
+          const prevCursors = cursorsMapRef.current
+          let cursorsChanged = false
+          const nextCursors: Record<string, RemoteCursor> = {}
+          for (const [id, cursor] of Object.entries(prevCursors)) {
+            if (activeIds.has(id)) {
+              nextCursors[id] = cursor
+            } else {
+              cursorsChanged = true
             }
-            return next
-          })
-          setRemotePreviews((prev) => {
-            const next: Record<string, RemoteDragPreview> = {}
-            for (const [tokenId, preview] of Object.entries(prev)) {
-              if (activeIds.has(preview.senderId)) next[tokenId] = preview
+          }
+          if (cursorsChanged) commitCursorsMap(nextCursors)
+
+          const prevPreviews = previewsMapRef.current
+          let previewsChanged = false
+          const nextPreviews: Record<string, RemoteDragPreview> = {}
+          for (const [tokenId, preview] of Object.entries(prevPreviews)) {
+            if (activeIds.has(preview.senderId)) {
+              nextPreviews[tokenId] = preview
+            } else {
+              previewsChanged = true
             }
-            return next
-          })
+          }
+          if (previewsChanged) commitPreviewsMap(nextPreviews)
 
           if (
             awaitingInitialStateRef.current &&
@@ -467,20 +553,30 @@ export function useBoardSync({
               .filter((id): id is string => typeof id === 'string'),
           )
           if (leftIds.size === 0) return
-          setRemoteCursors((prev) => {
-            const next: Record<string, RemoteCursor> = {}
-            for (const [id, cursor] of Object.entries(prev)) {
-              if (!leftIds.has(id)) next[id] = cursor
+
+          const prevCursors = cursorsMapRef.current
+          let cursorsChanged = false
+          const nextCursors: Record<string, RemoteCursor> = {}
+          for (const [id, cursor] of Object.entries(prevCursors)) {
+            if (!leftIds.has(id)) {
+              nextCursors[id] = cursor
+            } else {
+              cursorsChanged = true
             }
-            return next
-          })
-          setRemotePreviews((prev) => {
-            const next: Record<string, RemoteDragPreview> = {}
-            for (const [tokenId, preview] of Object.entries(prev)) {
-              if (!leftIds.has(preview.senderId)) next[tokenId] = preview
+          }
+          if (cursorsChanged) commitCursorsMap(nextCursors)
+
+          const prevPreviews = previewsMapRef.current
+          let previewsChanged = false
+          const nextPreviews: Record<string, RemoteDragPreview> = {}
+          for (const [tokenId, preview] of Object.entries(prevPreviews)) {
+            if (!leftIds.has(preview.senderId)) {
+              nextPreviews[tokenId] = preview
+            } else {
+              previewsChanged = true
             }
-            return next
-          })
+          }
+          if (previewsChanged) commitPreviewsMap(nextPreviews)
         })
         .on(
           'broadcast',
@@ -495,8 +591,8 @@ export function useBoardSync({
             ) {
               return
             }
-            setRemoteCursors((prev) => ({
-              ...prev,
+            commitCursorsMap({
+              ...cursorsMapRef.current,
               [payload.senderId]: {
                 id: payload.senderId,
                 name: payload.name || 'Miembro',
@@ -507,7 +603,7 @@ export function useBoardSync({
                   typeof payload.stepIndex === 'number' ? payload.stepIndex : 0,
                 updatedAt: Date.now(),
               },
-            }))
+            })
           },
         )
         .on(
@@ -518,21 +614,43 @@ export function useBoardSync({
             if (!payload || payload.senderId === clientId) return
             if (recordingRef.current || isGesturingRef.current) return
             if (!payload.tokenId) return
-            setRemotePreviews((prev) => ({
-              ...prev,
+            const now = Date.now()
+            const stepIndex =
+              typeof payload.stepIndex === 'number' ? payload.stepIndex : 0
+
+            commitPreviewsMap({
+              ...previewsMapRef.current,
               [payload.tokenId]: {
                 tokenId: payload.tokenId,
                 senderId: payload.senderId,
-                stepIndex:
-                  typeof payload.stepIndex === 'number' ? payload.stepIndex : 0,
+                stepIndex,
                 x: payload.x,
                 y: payload.y,
                 rotationDeg: payload.rotationDeg,
                 scaleMultiplier: payload.scaleMultiplier,
                 widthMultiplier: payload.widthMultiplier,
-                updatedAt: Date.now(),
+                updatedAt: now,
               },
-            }))
+            })
+
+            if (
+              typeof payload.cx === 'number' &&
+              typeof payload.cy === 'number'
+            ) {
+              const prevCursor = cursorsMapRef.current[payload.senderId]
+              commitCursorsMap({
+                ...cursorsMapRef.current,
+                [payload.senderId]: {
+                  id: payload.senderId,
+                  name: payload.name || prevCursor?.name || 'Miembro',
+                  color: payload.color || prevCursor?.color || '#4c9aff',
+                  x: payload.cx,
+                  y: payload.cy,
+                  stepIndex,
+                  updatedAt: now,
+                },
+              })
+            }
           },
         )
         .on(
@@ -541,12 +659,10 @@ export function useBoardSync({
           ({ payload }: { payload: { senderId: string; tokenId: string } }) => {
             if (channelRef.current !== channel) return
             if (!payload || payload.senderId === clientId) return
-            setRemotePreviews((prev) => {
-              if (!(payload.tokenId in prev)) return prev
-              const next = { ...prev }
-              delete next[payload.tokenId]
-              return next
-            })
+            if (!(payload.tokenId in previewsMapRef.current)) return
+            const next = { ...previewsMapRef.current }
+            delete next[payload.tokenId]
+            commitPreviewsMap(next)
           },
         )
         .on(
@@ -617,7 +733,14 @@ export function useBoardSync({
           }
         })
     },
-    [applyOrQueueRemoteState, cleanupChannel, clientId, sendRoomSnapshot],
+    [
+      applyOrQueueRemoteState,
+      cleanupChannel,
+      clientId,
+      commitCursorsMap,
+      commitPreviewsMap,
+      sendRoomSnapshot,
+    ],
   )
 
   const createRoom = useCallback(
@@ -652,10 +775,10 @@ export function useBoardSync({
     setStatus('idle')
     setErrorMessage(null)
     setMembers([])
-    setRemoteCursors({})
-    setRemotePreviews({})
+    commitCursorsMap({})
+    commitPreviewsMap({})
     updateLocationRoomParam(null)
-  }, [cleanupChannel])
+  }, [cleanupChannel, commitCursorsMap, commitPreviewsMap])
 
   const updateProfile = useCallback(
     (nextProfile: RoomProfile) => {
@@ -709,33 +832,32 @@ export function useBoardSync({
     if (status !== 'connected') return
     const interval = window.setInterval(() => {
       const now = Date.now()
-      setRemoteCursors((prev) => {
-        let changed = false
-        const next: Record<string, RemoteCursor> = {}
-        for (const [id, cursor] of Object.entries(prev)) {
-          if (now - cursor.updatedAt < CURSOR_TTL_MS) {
-            next[id] = cursor
-          } else {
-            changed = true
-          }
+      const prevCursors = cursorsMapRef.current
+      let cursorsChanged = false
+      const nextCursors: Record<string, RemoteCursor> = {}
+      for (const [id, cursor] of Object.entries(prevCursors)) {
+        if (now - cursor.updatedAt < CURSOR_TTL_MS) {
+          nextCursors[id] = cursor
+        } else {
+          cursorsChanged = true
         }
-        return changed ? next : prev
-      })
-      setRemotePreviews((prev) => {
-        let changed = false
-        const next: Record<string, RemoteDragPreview> = {}
-        for (const [tokenId, preview] of Object.entries(prev)) {
-          if (now - preview.updatedAt < PREVIEW_TTL_MS) {
-            next[tokenId] = preview
-          } else {
-            changed = true
-          }
+      }
+      if (cursorsChanged) commitCursorsMap(nextCursors)
+
+      const prevPreviews = previewsMapRef.current
+      let previewsChanged = false
+      const nextPreviews: Record<string, RemoteDragPreview> = {}
+      for (const [tokenId, preview] of Object.entries(prevPreviews)) {
+        if (now - preview.updatedAt < PREVIEW_TTL_MS) {
+          nextPreviews[tokenId] = preview
+        } else {
+          previewsChanged = true
         }
-        return changed ? next : prev
-      })
+      }
+      if (previewsChanged) commitPreviewsMap(nextPreviews)
     }, 2500)
     return () => window.clearInterval(interval)
-  }, [status])
+  }, [commitCursorsMap, commitPreviewsMap, status])
 
   // Track activeStepIndex in Presence when connected
   useEffect(() => {
@@ -804,12 +926,12 @@ export function useBoardSync({
     if (pending.isSnapshot) {
       awaitingInitialStateRef.current = false
     }
-    setRemotePreviews({})
+    commitPreviewsMap({})
     onApplyRemoteStateRef.current(pending.mapId, finalContent, {
       isSnapshot: pending.isSnapshot,
       fromHost: pending.fromHost,
     })
-  }, [isGesturing, recording])
+  }, [commitPreviewsMap, isGesturing, recording])
 
   // Broadcast confirmed state changes (steps, activeStepIndex, rotated, mapId)
   useEffect(() => {
@@ -831,6 +953,7 @@ export function useBoardSync({
     const signature = serializeSyncState(mapId, content, isHost)
     if (signature === lastSyncedRef.current) return
     lastSyncedRef.current = signature
+    clearDragEndTimers()
 
     const channel = channelRef.current
     if (!channel) return
@@ -845,7 +968,16 @@ export function useBoardSync({
       event: 'board_state',
       payload,
     })
-  }, [clientId, content, isGesturing, isHost, mapId, recording, status])
+  }, [
+    clearDragEndTimers,
+    clientId,
+    content,
+    isGesturing,
+    isHost,
+    mapId,
+    recording,
+    status,
+  ])
 
   const emitCursor = useCallback((pos: Vec2 | null) => {
     if (!pos || statusRef.current !== 'connected' || recordingRef.current) {
@@ -856,25 +988,38 @@ export function useBoardSync({
 
   const emitDragPreview = useCallback((preview: DragPreviewInput) => {
     if (statusRef.current !== 'connected' || recordingRef.current) return
+    const pendingTimer = dragEndTimersRef.current.get(preview.tokenId)
+    if (pendingTimer !== undefined) {
+      window.clearTimeout(pendingTimer)
+      dragEndTimersRef.current.delete(preview.tokenId)
+    }
     throttledDragPreviewRef.current?.(preview)
   }, [])
 
   const emitDragPreviewEnd = useCallback(
     (tokenId: string) => {
       throttledDragPreviewRef.current?.cancel()
-      const channel = channelRef.current
-      if (
-        !channel ||
-        statusRef.current !== 'connected' ||
-        recordingRef.current
-      ) {
-        return
-      }
-      void channel.send({
-        type: 'broadcast',
-        event: 'drag_preview_end',
-        payload: { senderId: clientId, tokenId },
-      })
+      const existing = dragEndTimersRef.current.get(tokenId)
+      if (existing !== undefined) window.clearTimeout(existing)
+
+      const timer = window.setTimeout(() => {
+        dragEndTimersRef.current.delete(tokenId)
+        const channel = channelRef.current
+        if (
+          !channel ||
+          statusRef.current !== 'connected' ||
+          recordingRef.current
+        ) {
+          return
+        }
+        void channel.send({
+          type: 'broadcast',
+          event: 'drag_preview_end',
+          payload: { senderId: clientId, tokenId },
+        })
+      }, DRAG_END_GRACE_MS)
+
+      dragEndTimersRef.current.set(tokenId, timer)
     },
     [clientId],
   )
@@ -888,11 +1033,6 @@ export function useBoardSync({
     )
   }, [roomCode])
 
-  const remoteCursorList = useMemo(
-    () => Object.values(remoteCursors),
-    [remoteCursors],
-  )
-
   return {
     configured: isSupabaseConfigured,
     clientId,
@@ -905,8 +1045,10 @@ export function useBoardSync({
     isHost,
     followHost,
     setFollowHost,
-    remoteCursors: remoteCursorList,
-    remotePreviews,
+    subscribeCursors,
+    getCursors,
+    subscribePreviews,
+    getPreviews,
     createRoom,
     joinRoom,
     leaveRoom,

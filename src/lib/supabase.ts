@@ -30,6 +30,11 @@ export function getSupabaseClient(): SupabaseClient | null {
         persistSession: false,
         autoRefreshToken: false,
       },
+      realtime: {
+        params: {
+          eventsPerSecond: 30,
+        },
+      },
     })
   }
   return cachedClient

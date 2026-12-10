@@ -1083,8 +1083,10 @@ export default function BoardPage() {
           activeStepIndex={activeStepIndex}
           playing={playing}
           locked={recording}
-          remoteCursors={sync.remoteCursors}
-          remotePreviews={sync.remotePreviews}
+          subscribeCursors={sync.subscribeCursors}
+          getCursors={sync.getCursors}
+          subscribePreviews={sync.subscribePreviews}
+          getPreviews={sync.getPreviews}
           onCursorMove={sync.emitCursor}
           onDragPreview={sync.emitDragPreview}
           onDragPreviewEnd={sync.emitDragPreviewEnd}
