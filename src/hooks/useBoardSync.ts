@@ -428,8 +428,8 @@ export function useBoardSync({
       remoteApplyingRef.current = true
       if (options.isSnapshot) {
         awaitingInitialStateRef.current = false
+        commitPreviewsMap({})
       }
-      commitPreviewsMap({})
       onApplyRemoteStateRef.current(validMap, finalContent, options)
     },
     [commitPreviewsMap],
@@ -926,8 +926,8 @@ export function useBoardSync({
     remoteApplyingRef.current = true
     if (pending.isSnapshot) {
       awaitingInitialStateRef.current = false
+      commitPreviewsMap({})
     }
-    commitPreviewsMap({})
     onApplyRemoteStateRef.current(pending.mapId, finalContent, {
       isSnapshot: pending.isSnapshot,
       fromHost: pending.fromHost,

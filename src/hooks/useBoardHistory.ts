@@ -1,4 +1,4 @@
-import { useCallback, useReducer } from 'react'
+import { useCallback, useMemo, useReducer } from 'react'
 import type {
   BoardContent,
   BoardMode,
@@ -7,6 +7,7 @@ import type {
   Vec2,
 } from '../types/board'
 import { invertBoardContent } from '../lib/boardOrientation'
+import { createHistoryOp, type HistoryOp } from '../lib/boardHistory'
 import {
   cloneStep,
   createEmptyContent,
@@ -18,11 +19,7 @@ const HISTORY_LIMIT = 80
 
 const EMPTY: BoardContent = createEmptyContent()
 
-function same(a: BoardContent, b: BoardContent) {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
-function trim(past: BoardContent[]) {
+function trim(past: HistoryOp[]) {
   return past.length > HISTORY_LIMIT
     ? past.slice(past.length - HISTORY_LIMIT)
     : past
@@ -109,52 +106,58 @@ type Action =
 
 type State = {
   present: BoardContent
-  past: BoardContent[]
-  future: BoardContent[]
+  past: HistoryOp[]
+  future: HistoryOp[]
   gesture: BoardContent | null
 }
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case 'commit':
+    case 'commit': {
+      const next = action.update(state.present)
+      const op = createHistoryOp(state.present, next)
+      if (!op) return state
       return {
-        present: action.update(state.present),
-        past: trim([...state.past, state.present]),
+        present: next,
+        past: trim([...state.past, op]),
         future: [],
         gesture: null,
       }
+    }
     case 'live':
       return { ...state, present: action.update(state.present) }
     case 'navigate':
       return { ...state, present: action.update(state.present), gesture: null }
     case 'begin':
       return { ...state, gesture: state.present }
-    case 'end':
-      if (!state.gesture || same(state.gesture, state.present)) {
-        return { ...state, gesture: null }
-      }
+    case 'end': {
+      const gesture = state.gesture
+      if (!gesture) return state
+      const op = createHistoryOp(gesture, state.present)
+      if (!op) return { ...state, gesture: null }
       return {
         present: state.present,
-        past: trim([...state.past, state.gesture]),
+        past: trim([...state.past, op]),
         future: [],
         gesture: null,
       }
+    }
     case 'undo': {
       if (state.past.length === 0) return state
-      const previous = state.past[state.past.length - 1]
+      const op = state.past[state.past.length - 1]
       return {
-        present: previous,
+        present: op.undo(state.present),
         past: state.past.slice(0, -1),
-        future: [state.present, ...state.future],
+        future: [op, ...state.future],
         gesture: null,
       }
     }
     case 'redo': {
       if (state.future.length === 0) return state
-      const next = state.future[0]
+      const op = state.future[0]
       return {
-        present: next,
-        past: [...state.past, state.present],
+        present: op.redo(state.present),
+        past: trim([...state.past, op]),
         future: state.future.slice(1),
         gesture: null,
       }
@@ -390,10 +393,11 @@ export function useBoardHistory(initial: BoardContent = EMPTY) {
     state.present.steps[
       clampIndex(state.present.activeStepIndex, state.present.steps.length)
     ]
+  const tokens = useMemo(() => (active ? tokensOf(active) : []), [active])
 
   return {
     content: state.present,
-    tokens: active ? tokensOf(active) : [],
+    tokens,
     strokes: active ? active.drawings : [],
     steps: state.present.steps,
     activeStepIndex: state.present.activeStepIndex,
