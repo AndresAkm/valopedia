@@ -61,7 +61,10 @@ export function hasStrictPlacementViolations(
   let attackers = 0
   let defenders = 0
   let spikes = 0
-  const byName: Record<string, { total: number; ataque: number; defensa: number }> = {}
+  const byName: Record<
+    string,
+    { total: number; ataque: number; defensa: number }
+  > = {}
 
   for (const token of tokens) {
     if (token.kind === 'agent') {

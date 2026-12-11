@@ -45,9 +45,9 @@ describe('resolvePlacedAgentSide', () => {
   })
 
   it('ignora agentes con otro nombre', () => {
-    expect(resolvePlacedAgentSide([agent('Jett', 'defensa')], 'Iso', true)).toBe(
-      'defensa',
-    )
+    expect(
+      resolvePlacedAgentSide([agent('Jett', 'defensa')], 'Iso', true),
+    ).toBe('defensa')
   })
 
   it('trata un lado sin definir como ataque al invertir', () => {
@@ -81,7 +81,10 @@ describe('hasStrictPlacementViolations', () => {
   })
 
   it('detecta dos copias del mismo agente en el mismo lado', () => {
-    const tokens = [agent('Iso', 'defensa'), { ...agent('Iso', 'defensa'), id: 'x' }]
+    const tokens = [
+      agent('Iso', 'defensa'),
+      { ...agent('Iso', 'defensa'), id: 'x' },
+    ]
     expect(hasStrictPlacementViolations(tokens, 2, 5, 10, 1)).toBe(true)
   })
 

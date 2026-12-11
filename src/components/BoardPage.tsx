@@ -698,7 +698,14 @@ export default function BoardPage() {
 
   function exportSequenceJson() {
     const blob = new Blob(
-      [buildBoardJson(activeMap.name, { steps, activeStepIndex, rotated, mode })],
+      [
+        buildBoardJson(activeMap.name, {
+          steps,
+          activeStepIndex,
+          rotated,
+          mode,
+        }),
+      ],
       { type: 'application/json' },
     )
     download(blob, exportFilename(activeMap.name, 'secuencia.json'))
@@ -1345,7 +1352,9 @@ export default function BoardPage() {
           />
           <div className="boardpage__modaldialog">
             <h2 id="mode-dialog-title" className="boardpage__modaltitle">
-              {modeDialog === 'to-free' ? 'Cambiar a modo libre' : 'No se puede volver a estricto'}
+              {modeDialog === 'to-free'
+                ? 'Cambiar a modo libre'
+                : 'No se puede volver a estricto'}
             </h2>
             <p className="boardpage__modaltext">
               {modeDialog === 'to-free'

@@ -67,17 +67,13 @@ export function resolveAbilityDimensions(
         : undefined,
     angleDeg:
       base.angleDeg !== undefined
-        ? overrides.angleDeg ?? base.angleDeg
+        ? (overrides.angleDeg ?? base.angleDeg)
         : undefined,
     ringMeters: overrides.ringMeters ?? base.ringMeters,
   }
 }
 
-export function metersToPixels(
-  meters: number,
-  size: MapSize,
-  scale: MapScale,
-) {
+export function metersToPixels(meters: number, size: MapSize, scale: MapScale) {
   const perMeterX = 100 * Math.abs(scale.xMultiplier) * size.x
   const perMeterY = 100 * Math.abs(scale.yMultiplier) * size.y
   return meters * ((perMeterX + perMeterY) / 2)

@@ -1,7 +1,4 @@
-import {
-  buildCenitalRegistry,
-  slugifyCenital,
-} from './cenitalRegistry'
+import { buildCenitalRegistry, slugifyCenital } from './cenitalRegistry'
 
 const modules = import.meta.glob(
   '../assets/maps_cenitals/*.{png,jpg,jpeg,webp,avif,svg}',

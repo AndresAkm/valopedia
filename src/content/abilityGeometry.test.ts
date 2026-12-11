@@ -45,9 +45,7 @@ describe('resolveAbilityDimensions', () => {
 
   it('mantiene el ángulo base salvo override', () => {
     expect(resolveAbilityDimensions('cone').angleDeg).toBe(56)
-    expect(resolveAbilityDimensions('cone', { angleDeg: 30 }).angleDeg).toBe(
-      30,
-    )
+    expect(resolveAbilityDimensions('cone', { angleDeg: 30 }).angleDeg).toBe(30)
   })
 
   it('no inventa dimensiones para categorías sin ese eje', () => {
